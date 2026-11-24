@@ -1,10 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as AppleAuthentication from "expo-apple-authentication";
-import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
-import { apiRequest } from "@/lib/query-client";
+import { apiRequest, queryClient } from "@/lib/query-client";
 import { storeToken, getToken, deleteToken } from "@/services/tokenStorage";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -28,7 +27,7 @@ interface AuthContextType {
   isLoading: boolean;
   isOnboarded: boolean;
   signInWithApple: () => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (idToken: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -38,12 +37,16 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ?? "";
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isOnboarded, setIsOnboarded] = useState(false);
+
+  const clearSession = async () => {
+    queryClient.clear();
+    setUser(null);
+    await Promise.all([deleteToken(), AsyncStorage.removeItem(USER_CACHE_KEY)]);
+  };
 
   useEffect(() => {
     initAuth();
@@ -74,10 +77,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const authUser = serverToAuthUser(serverUser);
         setUser(authUser);
         await AsyncStorage.setItem(USER_CACHE_KEY, JSON.stringify(authUser));
-      } catch {
-        await deleteToken();
-        await AsyncStorage.removeItem(USER_CACHE_KEY);
-        setUser(null);
+      } catch (error) {
+        if ((error as { status?: number })?.status === 401) {
+          await clearSession();
+        }
       }
     } catch (error) {
       console.error("Auth init error:", error);
@@ -118,58 +121,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ],
     });
 
-    const email = credential.email || `${credential.user}@privaterelay.appleid.com`;
-    const name =
-      credential.fullName?.givenName && credential.fullName?.familyName
-        ? `${credential.fullName.givenName} ${credential.fullName.familyName}`
-        : credential.fullName?.givenName || "Soccer Player";
-
-    const res = await apiRequest("POST", "/api/auth/session", {
+    const payload: {
+      provider: string;
+      idToken: string | null;
+      email?: string;
+      name?: string;
+    } = {
       provider: "apple",
       idToken: credential.identityToken,
-      email,
-      name,
-    });
+    };
+    if (credential.email) {
+      payload.email = credential.email;
+    }
+    const name = [
+      credential.fullName?.givenName,
+      credential.fullName?.familyName,
+    ].filter((part): part is string => Boolean(part));
+    if (name.length > 0) {
+      payload.name = name.join(" ");
+    }
+
+    const res = await apiRequest("POST", "/api/auth/session", payload);
 
     await handleAuthResponse(res);
   };
 
-  const signInWithGoogle = async () => {
-    if (!GOOGLE_CLIENT_ID) {
-      throw new Error("Google Sign-In is not configured yet. Please use email sign-in.");
-    }
-
-    const redirectUri = AuthSession.makeRedirectUri({ scheme: "soccerdiary" });
-
-    const discovery = {
-      authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
-      tokenEndpoint: "https://oauth2.googleapis.com/token",
-    };
-
-    const request = new AuthSession.AuthRequest({
-      clientId: GOOGLE_CLIENT_ID,
-      redirectUri,
-      scopes: ["openid", "email", "profile"],
-      responseType: AuthSession.ResponseType.Token,
-    });
-
-    const result = await request.promptAsync(discovery);
-
-    if (result.type !== "success") {
-      throw new Error("Google Sign-In was cancelled");
-    }
-
-    const accessToken = result.params.access_token;
-    const userInfoRes = await fetch(
-      `https://www.googleapis.com/oauth2/v3/userinfo?access_token=${accessToken}`
-    );
-    const userInfo = await userInfoRes.json();
-
+  const signInWithGoogle = async (idToken: string) => {
     const res = await apiRequest("POST", "/api/auth/session", {
       provider: "google",
-      idToken: accessToken,
-      email: userInfo.email,
-      name: userInfo.name || userInfo.given_name,
+      idToken,
     });
 
     await handleAuthResponse(res);
@@ -196,9 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
-    await deleteToken();
-    await AsyncStorage.multiRemove([USER_CACHE_KEY]);
-    setUser(null);
+    await clearSession();
   };
 
   const updateUser = async (updates: Partial<AuthUser>) => {

@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import * as AppleAuthentication from "expo-apple-authentication";
+import * as Google from "expo-auth-session/providers/google";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -27,9 +28,19 @@ interface Props {
 
 type Mode = "options" | "email-signin" | "email-signup";
 
+const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? "";
+const GOOGLE_ANDROID_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ?? "";
+const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? "";
+
 export default function AuthScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { signInWithApple, signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuth();
+  const [googleRequest, , promptGoogleAsync] = Google.useIdTokenAuthRequest({
+    iosClientId: GOOGLE_IOS_CLIENT_ID || undefined,
+    androidClientId: GOOGLE_ANDROID_CLIENT_ID || undefined,
+    webClientId: GOOGLE_WEB_CLIENT_ID || undefined,
+    clientId: "google-client-id-not-configured",
+  });
   const [mode, setMode] = useState<Mode>("options");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -66,7 +77,28 @@ export default function AuthScreen({ navigation }: Props) {
     setErrorMsg("");
     setIsLoading(true);
     try {
-      await signInWithGoogle();
+      const clientId = Platform.select({
+        ios: GOOGLE_IOS_CLIENT_ID,
+        android: GOOGLE_ANDROID_CLIENT_ID,
+        default: GOOGLE_WEB_CLIENT_ID,
+      });
+      if (!clientId) {
+        throw new Error("Google Sign-In is not configured yet. Please use email sign-in.");
+      }
+      if (!googleRequest) {
+        throw new Error("Google Sign-In is still loading. Please try again.");
+      }
+
+      const result = await promptGoogleAsync();
+      if (result.type !== "success") {
+        throw new Error("Google Sign-In was cancelled");
+      }
+      const idToken = result.params.id_token;
+      if (!idToken) {
+        throw new Error("Google Sign-In did not return an ID token.");
+      }
+
+      await signInWithGoogle(idToken);
       handleSuccess();
     } catch (error) {
       handleError(error);

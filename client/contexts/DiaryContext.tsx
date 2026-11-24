@@ -107,6 +107,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const totalXpRef = useRef(0);
 
   const xpKey = user ? `${XP_STORAGE_KEY}_${user.id}` : null;
+  const entriesQueryKey = ["/api/entries", user?.id] as const;
 
   // ── Fetch entries from server ──────────────────────────────────────────
   const {
@@ -115,7 +116,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     isError,
     refetch,
   } = useQuery<DiaryEntry[]>({
-    queryKey: ["/api/entries"],
+    queryKey: entriesQueryKey,
     enabled: !!user,
     select: (data: any) => (Array.isArray(data) ? data.map(serverToClient) : []),
   });
@@ -182,7 +183,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         }
 
         await AsyncStorage.setItem(MIGRATED_KEY, "true");
-        qc.invalidateQueries({ queryKey: ["/api/entries"] });
+        qc.invalidateQueries({ queryKey: ["/api/entries", user.id] });
       } catch (err) {
         console.warn("Migration failed:", err);
       }
@@ -213,7 +214,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       return res.json();
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["/api/entries"] });
+      qc.invalidateQueries({ queryKey: entriesQueryKey });
     },
   });
 
@@ -226,7 +227,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       return res.json();
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["/api/entries"] });
+      qc.invalidateQueries({ queryKey: entriesQueryKey });
     },
   });
 
@@ -235,7 +236,7 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
       await apiRequest("DELETE", `/api/entries/${id}`);
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["/api/entries"] });
+      qc.invalidateQueries({ queryKey: entriesQueryKey });
     },
   });
 

@@ -48,7 +48,9 @@ Create these in your environment (Replit manages them automatically via Secrets)
 | `AI_INTEGRATIONS_OPENAI_BASE_URL` | OpenAI API base URL (default: `https://api.openai.com/v1`) |
 | `REPLIT_DEV_DOMAIN` | Set automatically by Replit — used for Expo proxy and CORS |
 | `EXPO_PUBLIC_DOMAIN` | Set automatically at dev start — the Express server domain |
-| `EXPO_PUBLIC_GOOGLE_CLIENT_ID` | (Optional) Google OAuth Client ID for Google Sign-In |
+| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | Google OAuth client ID for iOS sign-in |
+| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | Google OAuth client ID for Android sign-in |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Google OAuth client ID for web sign-in |
 
 ---
 
@@ -151,9 +153,8 @@ soccer-diary/
 ## Setting Up Google Sign-In
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new OAuth 2.0 Client ID (type: Web application)
-3. Add `https://auth.expo.io/@your-username/soccer-diary` as an authorized redirect URI
-4. Set `EXPO_PUBLIC_GOOGLE_CLIENT_ID` in your environment to the Client ID
+2. Create OAuth 2.0 client IDs for iOS, Android, and web.
+3. Set each ID in its matching environment variable: `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, or `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
 
 ---
 

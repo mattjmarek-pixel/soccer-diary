@@ -27,7 +27,7 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
 
   const { data: userProfile, isLoading } = useQuery<User>({
-    queryKey: ["/api/me"],
+    queryKey: ["/api/me", user?.id],
     queryFn: getQueryFn({ on401: "returnNull" }),
     enabled: !!user,
     staleTime: 1000 * 60 * 5,
@@ -39,7 +39,7 @@ export function PremiumProvider({ children }: { children: ReactNode }) {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/me"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/me", user?.id] });
     },
   });
 

@@ -24,18 +24,20 @@ async function getAuthHeaders(): Promise<HeadersInit> {
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
+    const httpError = (message: string) =>
+      Object.assign(new Error(message), { status: res.status });
     try {
       const json = JSON.parse(text);
       if (json?.message) {
-        throw new Error(json.message);
+        throw httpError(json.message);
       }
     } catch (e) {
       if (e instanceof SyntaxError) {
-        throw new Error(text || `Request failed (${res.status})`);
+        throw httpError(text || `Request failed (${res.status})`);
       }
       throw e;
     }
-    throw new Error(text || `Request failed (${res.status})`);
+    throw httpError(text || `Request failed (${res.status})`);
   }
 }
 
