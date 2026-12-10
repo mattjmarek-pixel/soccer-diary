@@ -64,12 +64,13 @@ Preferred communication style: Simple, everyday language.
 
 - Real accounts with JWTs. Sign-in options: **Apple** (iOS), **Google**, and **email/password**.
 - Flow: Onboarding (3 screens) → Auth screen → Main app. The JWT is saved in SecureStore; the user profile is cached in AsyncStorage for fast startup and refreshed from `/api/auth/me`.
-- Google Sign-In only works when `EXPO_PUBLIC_GOOGLE_CLIENT_ID` (app) and `GOOGLE_CLIENT_IDS` (server, comma-separated) are set. Without them the app shows a "use email sign-in" message.
+- Google Sign-In only works when `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (app) and `GOOGLE_CLIENT_IDS` (server, comma-separated) are set. Without them the app shows a "use email sign-in" message.
 - Apple token audience is checked against `com.soccerdiary.app` and `host.exp.Exponent` (Expo Go).
 
 ### Diary data
 
 - Entries are loaded and saved through the `/api/entries` routes using TanStack Query in `DiaryContext`.
+- XP is calculated by the server for each entry, and the total comes from summing `xpAwarded` across the entries list.
 - On first launch after the update, any old entries saved on the phone (`@soccer_diary_entries`) are uploaded to the server once, then marked done with `@soccer_diary_migrated_v2`.
 
 ### Premium / Pro
@@ -82,8 +83,7 @@ Preferred communication style: Simple, everyday language.
 ### Still stored on the phone (not on the server)
 
 These reset if the user reinstalls or switches phones:
-- XP total and level (`@soccer_diary_xp_<userId>`, in DiaryContext/XPContext)
-- Earned badges (`@soccer_diary_earned_badges`, AchievementContext)
+- Already celebrated badge IDs (`@soccer_diary_earned_badges_<userId>`, AchievementContext; earned badges are derived from entries)
 - Social tab friends list and country (`@soccer_diary_friends`, `@soccer_diary_country`)
 - Onboarding-complete flag and cached user profile (fine to keep on the phone)
 
@@ -100,7 +100,7 @@ These reset if the user reinstalls or switches phones:
 Do not assume these are done:
 1. Social leaderboard uses fake players (replace with real data or hide for launch)
 2. Photos/videos are not uploaded to storage
-3. XP and badges are not saved on the server
+3. Fixed: XP is calculated on the server and earned badges are derived from entries; only the already-celebrated badge list stays on the phone
 4. No privacy policy or terms of service page
 5. No `eas.json` / EAS Build setup for store builds
 6. No real payments for Pro
@@ -123,7 +123,9 @@ Do not assume these are done:
 - `JWT_SECRET` (or `SESSION_SECRET`) — **required**, signs login tokens
 - `AI_INTEGRATIONS_OPENAI_API_KEY`, `AI_INTEGRATIONS_OPENAI_BASE_URL` — OpenAI for AI insights
 - `GOOGLE_CLIENT_IDS` — server, comma-separated Google OAuth client IDs
-- `EXPO_PUBLIC_GOOGLE_CLIENT_ID` — app, Google OAuth client ID
+- `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` — app, iOS Google OAuth client ID
+- `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` — app, Android Google OAuth client ID
+- `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` — app, web Google OAuth client ID
 - `EXPO_PUBLIC_DOMAIN` — app, API server address
 - `ALLOW_DEV_UPGRADE` — set to `true` only for testing the Pro upgrade
 - `REPLIT_DEV_DOMAIN`, `REPLIT_DOMAINS`, `PORT` — set by Replit

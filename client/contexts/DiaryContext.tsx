@@ -1,16 +1,14 @@
 import React, {
   createContext,
   useContext,
-  useState,
   useEffect,
-  useRef,
+  useMemo,
   ReactNode,
-  useCallback,
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { SkillCategory, computeEntryXp, getLevelInfo } from "@/constants/theme";
+import { SkillCategory, getLevelInfo } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest } from "@/lib/query-client";
 
@@ -56,7 +54,6 @@ interface DiaryContextType {
   getEntry: (id: string) => DiaryEntry | undefined;
   refreshEntries: () => Promise<void>;
   getLevelInfo: () => ReturnType<typeof getLevelInfo>;
-  awardXp: (amount: number) => Promise<void>;
 }
 
 const DiaryContext = createContext<DiaryContextType | undefined>(undefined);
@@ -103,10 +100,6 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const qc = useQueryClient();
 
-  const [totalXp, setTotalXp] = useState(0);
-  const totalXpRef = useRef(0);
-
-  const xpKey = user ? `${XP_STORAGE_KEY}_${user.id}` : null;
   const entriesQueryKey = ["/api/entries", user?.id] as const;
 
   // ── Fetch entries from server ──────────────────────────────────────────
@@ -122,36 +115,15 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   });
 
   const entries: DiaryEntry[] = rawEntries ?? [];
-
-  // ── XP management ──────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!xpKey) return;
-    AsyncStorage.getItem(xpKey).then((raw) => {
-      if (!raw) return;
-      try {
-        const parsed = JSON.parse(raw);
-        const xp = typeof parsed === "object" ? (parsed.totalXp ?? 0) : parseInt(raw, 10) || 0;
-        totalXpRef.current = xp;
-        setTotalXp(xp);
-      } catch {
-        const xp = parseInt(raw, 10) || 0;
-        totalXpRef.current = xp;
-        setTotalXp(xp);
-      }
-    });
-  }, [xpKey]);
-
-  const saveXp = useCallback(
-    (xp: number) => {
-      if (!xpKey) return;
-      const lvl = getLevelInfo(xp);
-      AsyncStorage.setItem(
-        xpKey,
-        JSON.stringify({ totalXp: xp, currentLevel: lvl.current.name })
-      ).catch(() => {});
-    },
-    [xpKey]
+  const totalXp = useMemo(
+    () => entries.reduce((sum, entry) => sum + (entry.xpAwarded ?? 0), 0),
+    [entries],
   );
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) AsyncStorage.removeItem(`${XP_STORAGE_KEY}_${userId}`).catch(() => {});
+  }, [userId]);
 
   // ── One-time migration from AsyncStorage → server ─────────────────────
   useEffect(() => {
@@ -171,14 +143,8 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         const mine = allEntries.filter((e) => e.userId === user.id);
 
         for (const e of mine) {
-          const xp = computeEntryXp({
-            duration: e.duration,
-            reflection: e.reflection,
-            mediaType: e.mediaType,
-          });
           await apiRequest("POST", "/api/entries", {
             ...clientToServer(e),
-            xpAwarded: e.xpAwarded && e.xpAwarded > 0 ? e.xpAwarded : xp,
           }).catch(() => {});
         }
 
@@ -190,26 +156,12 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     });
   }, [user, isLoading]);
 
-  // ── Sync XP with entries on load ──────────────────────────────────────
-  useEffect(() => {
-    if (!entries.length || !xpKey) return;
-
-    AsyncStorage.getItem(xpKey).then((raw) => {
-      if (raw) return;
-      const xp = entries.reduce((sum, e) => sum + (e.xpAwarded ?? 0), 0);
-      totalXpRef.current = xp;
-      setTotalXp(xp);
-      saveXp(xp);
-    });
-  }, [entries, xpKey, saveXp]);
-
   // ── Mutations ─────────────────────────────────────────────────────────
 
   const addMutation = useMutation({
-    mutationFn: async (payload: { input: AddEntryInput; xpAwarded: number }) => {
+    mutationFn: async (input: AddEntryInput) => {
       const res = await apiRequest("POST", "/api/entries", {
-        ...clientToServer(payload.input),
-        xpAwarded: payload.xpAwarded,
+        ...clientToServer(input),
       });
       return res.json();
     },
@@ -219,10 +171,9 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (payload: { id: string; updates: UpdateEntryInput; xpAwarded: number }) => {
+    mutationFn: async (payload: { id: string; updates: UpdateEntryInput }) => {
       const res = await apiRequest("PUT", `/api/entries/${payload.id}`, {
         ...clientToServer(payload.updates),
-        xpAwarded: payload.xpAwarded,
       });
       return res.json();
     },
@@ -245,21 +196,8 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
   const addEntry = async (input: AddEntryInput): Promise<DiaryEntry> => {
     if (!user) throw new Error("User not authenticated");
 
-    const xpAwarded = computeEntryXp({
-      duration: input.duration,
-      reflection: input.reflection,
-      mediaType: input.mediaType,
-    });
-
-    const raw = await addMutation.mutateAsync({ input, xpAwarded });
-    const entry = serverToClient(raw);
-
-    const newXp = totalXpRef.current + xpAwarded;
-    totalXpRef.current = newXp;
-    setTotalXp(newXp);
-    saveXp(newXp);
-
-    return entry;
+    const raw = await addMutation.mutateAsync(input);
+    return serverToClient(raw);
   };
 
   const updateEntry = async (
@@ -269,52 +207,21 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     const existing = entries.find((e) => e.id === id);
     if (!existing) throw new Error("Entry not found");
 
-    const newXp = computeEntryXp({
-      duration: "duration" in updates ? (updates.duration ?? existing.duration) : existing.duration,
-      reflection:
-        "reflection" in updates ? (updates.reflection ?? existing.reflection) : existing.reflection,
-      mediaType: "mediaType" in updates ? updates.mediaType : existing.mediaType,
-    });
-    const xpDelta = newXp - (existing.xpAwarded ?? 0);
-
-    await updateMutation.mutateAsync({ id, updates, xpAwarded: newXp });
-
-    if (xpDelta !== 0) {
-      const newTotal = Math.max(0, totalXpRef.current + xpDelta);
-      totalXpRef.current = newTotal;
-      setTotalXp(newTotal);
-      saveXp(newTotal);
-    }
+    const updatedRaw = await updateMutation.mutateAsync({ id, updates });
+    const updated = serverToClient(updatedRaw);
+    const xpDelta = (updated.xpAwarded ?? 0) - (existing.xpAwarded ?? 0);
 
     return { xpDelta };
   };
 
   const deleteEntry = async (id: string): Promise<void> => {
-    const entry = entries.find((e) => e.id === id);
-    const xpToDeduct = entry?.xpAwarded ?? 0;
-
     await deleteMutation.mutateAsync(id);
-
-    if (xpToDeduct > 0) {
-      const newTotal = Math.max(0, totalXpRef.current - xpToDeduct);
-      totalXpRef.current = newTotal;
-      setTotalXp(newTotal);
-      saveXp(newTotal);
-    }
   };
 
   const getEntry = (id: string) => entries.find((e) => e.id === id);
 
   const refreshEntries = async () => {
     await refetch();
-  };
-
-  const awardXp = async (amount: number): Promise<void> => {
-    if (amount === 0) return;
-    const newTotal = Math.max(0, totalXpRef.current + amount);
-    totalXpRef.current = newTotal;
-    setTotalXp(newTotal);
-    saveXp(newTotal);
   };
 
   // ── Stats ─────────────────────────────────────────────────────────────
@@ -373,7 +280,6 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
         getEntry,
         refreshEntries,
         getLevelInfo: () => getLevelInfo(totalXp),
-        awardXp,
       }}
     >
       {children}

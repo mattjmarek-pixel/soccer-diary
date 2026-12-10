@@ -6,6 +6,7 @@ import OpenAI from "openai";
 import bcrypt from "bcryptjs";
 import { db } from "./db/index";
 import { users, diaryEntries, waitlist } from "../shared/schema";
+import { computeEntryXp } from "../shared/xp";
 import { signToken, verifyToken } from "./auth";
 import { requireAuth } from "./middleware";
 import {
@@ -382,7 +383,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         skills,
         videoUrl,
         mediaType,
-        xpAwarded,
       } = req.body;
 
       if (!date || mood === undefined || durationMinutes === undefined) {
@@ -402,7 +402,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           skills: skills || [],
           videoUrl: videoUrl || null,
           mediaType: mediaType || null,
-          xpAwarded: xpAwarded || 0,
+          xpAwarded: computeEntryXp({
+            duration: durationMinutes,
+            reflection: typeof notes === "string" ? notes : "",
+            mediaType,
+          }),
         })
         .returning();
 
@@ -427,7 +431,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         skills,
         videoUrl,
         mediaType,
-        xpAwarded,
       } = req.body;
 
       const existing = await db
@@ -445,6 +448,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Entry not found" });
       }
 
+      const existingEntry = existing[0];
+      const finalDuration =
+        durationMinutes !== undefined
+          ? durationMinutes
+          : existingEntry.durationMinutes;
+      const finalNotes = notes !== undefined ? notes : existingEntry.notes;
+      const finalMediaType =
+        mediaType !== undefined ? mediaType : existingEntry.mediaType;
+
       const updates: Partial<typeof diaryEntries.$inferInsert> = {
         updatedAt: new Date(),
       };
@@ -456,7 +468,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (skills !== undefined) updates.skills = skills;
       if (videoUrl !== undefined) updates.videoUrl = videoUrl;
       if (mediaType !== undefined) updates.mediaType = mediaType;
-      if (xpAwarded !== undefined) updates.xpAwarded = xpAwarded;
+      updates.xpAwarded = computeEntryXp({
+        duration: finalDuration,
+        reflection: typeof finalNotes === "string" ? finalNotes : "",
+        mediaType: finalMediaType,
+      });
 
       const [updated] = await db
         .update(diaryEntries)
