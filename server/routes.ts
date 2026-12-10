@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, sql } from "drizzle-orm";
 import { rateLimit } from "express-rate-limit";
 import OpenAI from "openai";
 import bcrypt from "bcryptjs";
@@ -305,6 +305,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Update auth profile error:", error);
       return res.status(500).json({ message: "Something went wrong" });
+    }
+  });
+
+  /**
+   * DELETE /api/auth/me — permanently delete the signed-in user's account
+   */
+  app.delete("/api/auth/me", requireAuth, async (req, res) => {
+    try {
+      const deleted = await db.transaction(async (tx) => {
+        const [user] = await tx
+          .select({ id: users.id, email: users.email })
+          .from(users)
+          .where(eq(users.id, req.user!.userId))
+          .limit(1);
+
+        if (!user) {
+          return false;
+        }
+
+        await tx
+          .delete(waitlist)
+          .where(sql`lower(${waitlist.email}) = lower(${user.email})`);
+
+        const [deletedUser] = await tx
+          .delete(users)
+          .where(eq(users.id, user.id))
+          .returning({ id: users.id });
+
+        return Boolean(deletedUser);
+      });
+
+      if (!deleted) {
+        return res.status(404).json({ message: "Account not found" });
+      }
+
+      return res.json({ success: true });
+    } catch (error) {
+      console.error("Delete account error:", error);
+      return res
+        .status(500)
+        .json({ message: "We couldn't delete your account right now. Please try again." });
     }
   });
 

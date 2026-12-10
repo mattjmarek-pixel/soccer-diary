@@ -1,10 +1,12 @@
 # Soccer Diary — Replit Agent Guide
 
+> Last checked against the code: December 2026. If this file and the code disagree, the code wins. Update this file whenever you change how something works.
+
 ## Overview
 
-Soccer Diary is a habit-forming training journal mobile app for soccer players. Players log daily training sessions with mood ratings, skill categories, duration, video attachments, and reflections. The app provides a timeline feed, statistics/charts, achievement badges, AI-powered coaching insights, and a freemium upgrade path (free vs Pro tier).
+Soccer Diary is a habit-forming training journal mobile app for soccer players. Players log training sessions with mood, duration, skills worked on, notes and an optional photo/video. The app has a timeline feed, stats and charts, XP and player levels, achievement badges, a shareable Player Card, a Social tab, and AI coaching insights for Pro users.
 
-The project uses a **React Native (Expo)** frontend with an **Express.js** backend. Data is stored locally on-device via AsyncStorage (for diary entries, auth, and premium status) while the server provides AI insights via OpenAI and has a PostgreSQL schema defined with Drizzle ORM. The app is configured to run on Replit with proxy support for Expo dev server and Express API server.
+The project is a **React Native (Expo)** app with an **Express.js** backend and a **PostgreSQL** database (Drizzle ORM). User accounts, diary entries and Pro status are stored on the server. A few things are still stored only on the phone (see "Still stored on the phone" below).
 
 ## User Preferences
 
@@ -14,94 +16,114 @@ Preferred communication style: Simple, everyday language.
 
 ### Frontend (React Native / Expo)
 
-- **Framework**: Expo SDK 54 with React Native 0.81, new architecture enabled
+- **Framework**: Expo SDK 54, React Native 0.81, new architecture enabled, React Compiler enabled
 - **Entry point**: `client/index.js` → `client/App.tsx`
 - **Path aliases**: `@/` maps to `./client/`, `@shared/` maps to `./shared/`
-- **Navigation**: React Navigation v7 with a root native stack navigator wrapping a bottom tab navigator
-  - **Root Stack**: Onboarding → Auth → Main (tabs), plus modal screens (NewEntry, DiaryDetail, EditProfile, Insights, Templates, Upgrade, PlayerCardModal)
-  - **NewEntry modal**: 5-step wizard for new entries (Mood → Duration → Skills → Notes → Media) with animated progress bar and confetti celebration overlay on save; falls back to single-form layout for editing. `headerShown` is false for wizard (custom header) and true for edit mode.
-  - **Bottom Tabs**: Timeline, Stats, Achievements (Badges), Profile — with a floating action button in the center for creating new entries
-- **State Management**: React Context API (AuthContext, DiaryContext, PremiumContext) — no Redux or Zustand
-- **Data Persistence**: AsyncStorage for all client-side data (user auth, diary entries, premium status, onboarding state). There is no server-side diary storage — all entries live on-device.
-- **Styling**: Custom theme system in `client/constants/theme.ts` with dark-mode-only design (green #00E676 primary, dark charcoal backgrounds). Montserrat font family loaded via expo-font.
-- **Animations**: React Native Reanimated for press animations, list entry animations, spring effects, confetti particles
-- **Key Libraries**: expo-haptics (tactile feedback), expo-image-picker, expo-video, expo-sharing, react-native-view-shot, react-native-svg (charts), expo-blur, react-native-keyboard-controller
+- **Navigation**: React Navigation v7
+  - **Root stack** (`client/navigation/RootStackNavigator.tsx`): Onboarding → Auth → Main (tabs), plus modal screens: NewEntry, DiaryDetail, EditProfile, Insights, Templates, Upgrade, PlayerCardModal
+  - **Bottom tabs** (`client/navigation/MainTabNavigator.tsx`): Timeline, Stats, Social, Achievements, Profile, plus a floating "+" button for a new entry
+  - **NewEntry**: 5-step wizard (Mood → Duration → Skills → Notes → Media) with progress bar and confetti on save; single-form layout when editing
+- **State**: React Context (AuthContext, DiaryContext, PremiumContext, XPContext, AchievementContext) on top of **TanStack Query** for server data. No Redux/Zustand.
+- **API calls**: `client/lib/query-client.ts` (`apiRequest`, `getQueryFn`). It reads the server URL from `EXPO_PUBLIC_DOMAIN` and adds the `Authorization: Bearer <token>` header automatically.
+- **Auth token storage**: `client/services/tokenStorage.ts` — Expo SecureStore on iOS/Android, AsyncStorage on web only.
+- **Styling**: `client/constants/theme.ts`, dark mode only, electric green `#00E676` accent, dark charcoal backgrounds, Montserrat font. See `design_guidelines.md`.
+- **Animations**: React Native Reanimated
+- **Key libraries**: expo-haptics, expo-image-picker, expo-video, expo-sharing, react-native-view-shot, react-native-svg (charts), expo-blur, react-native-keyboard-controller, expo-apple-authentication, expo-auth-session
 
 ### Backend (Express.js)
 
-- **Entry point**: `server/index.ts`
-- **Runtime**: Node.js with TypeScript (tsx for dev, esbuild for production build)
-- **API Routes** (`server/routes.ts`):
-  - `POST /api/ai-insights` — Sends diary entries to OpenAI for personalized coaching analysis (returns insights, weekly tip, mood analysis, skill recommendation)
-- **Storage** (`server/storage.ts`): In-memory `MemStorage` class for users — currently not connected to the diary flow. The actual diary data lives entirely in AsyncStorage on the client.
-- **CORS**: Configured to allow Replit dev/deployment domains and localhost origins for Expo web dev
-- **Static serving**: Production mode serves a landing page from `server/templates/landing-page.html`; Expo web build output can be served statically
+- **Entry point**: `server/index.ts` (port from `PORT`, default 5000). Handles CORS for Replit domains/localhost, serves the landing page (`server/templates/landing-page.html`) and the Expo static build in production.
+- **Auth helpers**: `server/auth.ts` (signs/verifies JWTs, 90-day expiry; server refuses to start without `JWT_SECRET` or `SESSION_SECRET`), `server/middleware.ts` (`requireAuth` reads the Bearer token and sets `req.user`), `server/oauth.ts` (verifies Apple and Google ID tokens)
+- **Database connection**: `server/db/index.ts`
+- **API routes** (`server/routes.ts`):
+  - `POST /api/auth/session` — sign in or sign up. Body is one of:
+    - `{ provider: "apple", idToken, name? }`
+    - `{ provider: "google", idToken, name? }`
+    - `{ provider: "email", email, password, name?, isSignUp? }` (bcrypt hashed, min 8 chars)
+    - Returns a JWT. Rate limited (10 per 15 min).
+  - `GET /api/auth/me` / `PATCH /api/auth/me` — get or update the signed-in user's profile
+  - `DELETE /api/auth/me` — permanently delete the signed-in user's account
+  - `GET /api/entries`, `POST /api/entries`, `PUT /api/entries/:id`, `DELETE /api/entries/:id` — diary entries for the signed-in user only
+  - `POST /api/waitlist` — add an email to the Pro waitlist (no auth, rate limited)
+  - `POST /api/ai-insights` — sends entries to OpenAI (gpt-4o-mini) and returns `insights`, `weeklyTip`, `moodAnalysis`, `skillRecommendation`. Requires auth, rate limited 10/hour per user.
+  - `GET /api/me` — signed-in user's profile including `isPremium`
+  - `POST /api/upgrade` — marks the user as Pro. **Disabled unless `ALLOW_DEV_UPGRADE=true`.** Placeholder until real payments exist.
 
-### Database Schema (Drizzle ORM + PostgreSQL)
+### Database (Drizzle ORM + PostgreSQL)
 
-- **Config**: `drizzle.config.ts` pointing to `shared/schema.ts`, PostgreSQL dialect, uses `DATABASE_URL` env var
-- **Tables defined**:
-  - `users` — id (UUID), username, password
-  - `conversations` — id (serial), title, created_at (from `shared/models/chat.ts`)
-  - `messages` — id (serial), conversation_id (FK), role, content, created_at (from `shared/models/chat.ts`)
-- **Important**: The conversations/messages tables are part of Replit AI integrations (chat/audio features) and are not core to the diary functionality. The core diary entries are NOT in the database — they're in AsyncStorage. If migrating to server-side storage, new tables for diary entries would need to be created.
-- **Push command**: `npm run db:push` (drizzle-kit push)
+- **Schema**: `shared/schema.ts`. Config: `drizzle.config.ts` (uses `DATABASE_URL`).
+- **Tables**:
+  - `users` — id (UUID), email (unique), name, provider (`email`/`apple`/`google`), provider_id, avatar_url, team, position, preferred_foot, age, password_hash, is_premium, created_at
+  - `diary_entries` — id (UUID), user_id (FK → users, cascade delete), date, mood, duration_minutes, notes, skills (jsonb), video_url, media_type, xp_awarded, created_at, updated_at
+  - `waitlist` — id, email (unique), created_at
+  - `conversations` / `messages` (`shared/models/chat.ts`) — leftovers from the old Replit AI chat integration. Not used by the app.
+- **Schema changes**: `npm run db:push` (drizzle-kit). There is also a hand-written migration script, `server/db/migrate.ts` (`npm run db:migrate`), that upgraded the old users table.
+- **Shared client types**: `shared/types.ts`
 
 ### Authentication
 
-- **Current implementation**: Simulated auth via AsyncStorage. No real backend auth — `AuthContext` stores user credentials locally, generates UUIDs client-side, and validates against locally stored user records.
-- **Design spec calls for**: Apple Sign-In (iOS) + Google Sign-In (Android), but these are not yet implemented
-- **Flow**: Onboarding (3 screens) → Auth (email/password sign up or sign in) → Main app. Auth state persisted in AsyncStorage.
+- Real accounts with JWTs. Sign-in options: **Apple** (iOS), **Google**, and **email/password**.
+- Flow: Onboarding (3 screens) → Auth screen → Main app. The JWT is saved in SecureStore; the user profile is cached in AsyncStorage for fast startup and refreshed from `/api/auth/me`.
+- Google Sign-In only works when `EXPO_PUBLIC_GOOGLE_CLIENT_ID` (app) and `GOOGLE_CLIENT_IDS` (server, comma-separated) are set. Without them the app shows a "use email sign-in" message.
+- Apple token audience is checked against `com.soccerdiary.app` and `host.exp.Exponent` (Expo Go).
 
-### Premium / Freemium System
+### Diary data
 
-- **Managed via**: `PremiumContext` with AsyncStorage persistence
-- **Tiers**: Free and Pro
-- **Premium features**: AI insights, advanced charts, unlimited entries, video attachments, social sharing, premium training templates
-- **No real payment integration** — upgrade currently just toggles a flag in AsyncStorage
+- Entries are loaded and saved through the `/api/entries` routes using TanStack Query in `DiaryContext`.
+- On first launch after the update, any old entries saved on the phone (`@soccer_diary_entries`) are uploaded to the server once, then marked done with `@soccer_diary_migrated_v2`.
 
-### Replit AI Integrations
+### Premium / Pro
 
-Located in `server/replit_integrations/` and `client/replit_integrations/`:
-- **Chat**: Conversation CRUD with OpenAI streaming (uses PostgreSQL via Drizzle)
-- **Audio**: Voice recording, playback via AudioWorklet, speech-to-text, text-to-speech
-- **Image**: Image generation via gpt-image-1
-- **Batch**: Rate-limited batch processing utility with retries
-- These are pre-built integration modules, mostly scaffolded and may not all be actively used by the core app
+- `PremiumContext` reads `isPremium` from `GET /api/me`. Every Pro feature is currently gated by that one flag.
+- Pro features: AI insights, advanced charts, unlimited entries, video attachments, social sharing, premium training templates.
+- **No real payments yet.** The Upgrade screen says Pro is "coming soon" and collects waitlist emails.
+- The AI insights route checks login but does **not** check `isPremium` on the server yet. Only the app hides it from free users.
 
-### Build & Dev Scripts
+### Still stored on the phone (not on the server)
 
-- `npm run expo:dev` — Start Expo dev server with Replit proxy config
-- `npm run server:dev` — Start Express server with tsx
-- `npm run server:build` — Bundle server with esbuild
-- `npm run server:prod` — Run production server
-- `npm run db:push` — Push Drizzle schema to PostgreSQL
-- `npm run expo:static:build` — Build Expo web output for static serving
-- `npm run check:types` — TypeScript type check (must pass, zero errors)
-- `npm run lint` — ESLint via expo lint
+These reset if the user reinstalls or switches phones:
+- XP total and level (`@soccer_diary_xp_<userId>`, in DiaryContext/XPContext)
+- Earned badges (`@soccer_diary_earned_badges`, AchievementContext)
+- Social tab friends list and country (`@soccer_diary_friends`, `@soccer_diary_country`)
+- Onboarding-complete flag and cached user profile (fine to keep on the phone)
 
-## External Dependencies
+### Media (photos/videos)
 
-### Third-Party Services
-- **OpenAI API** (via Replit AI Integrations): Used for AI coaching insights (`/api/ai-insights`), chat, audio, and image generation. Configured via `AI_INTEGRATIONS_OPENAI_API_KEY` and `AI_INTEGRATIONS_OPENAI_BASE_URL` environment variables.
-- **PostgreSQL**: Required for Drizzle ORM schema (users, conversations, messages tables). Connection via `DATABASE_URL` environment variable.
+- Picked or recorded with expo-image-picker. **Files are not uploaded.** The entry saves the phone's local file path in `video_url`, so media only shows on the phone that created it.
 
-### Key Environment Variables
+### Social tab
+
+- `client/screens/SocialScreen.tsx`. The Global/National/age-group leaderboards currently use a **hard-coded list of made-up players** (`GLOBAL_PLAYERS`). There is no real leaderboard data from the server yet. Friends are stored locally on the phone.
+
+## Known gaps before App Store / Play Store launch
+
+Do not assume these are done:
+1. Social leaderboard uses fake players (replace with real data or hide for launch)
+2. Photos/videos are not uploaded to storage
+3. XP and badges are not saved on the server
+4. No privacy policy or terms of service page
+5. No `eas.json` / EAS Build setup for store builds
+6. No real payments for Pro
+7. AI insights not checked for Pro on the server
+
+## Build & Dev Scripts
+
+- `npm run expo:dev` — Expo dev server with Replit proxy config
+- `npm run server:dev` — Express server with tsx
+- `npm run server:build` / `npm run server:prod` — bundle and run the production server
+- `npm run db:push` — push the Drizzle schema to PostgreSQL
+- `npm run db:migrate` — run `server/db/migrate.ts`
+- `npm run expo:static:build` — build Expo web output for static serving
+- `npm run check:types` — TypeScript check (must pass with zero errors)
+- `npm run lint` / `npm run lint:fix` — ESLint (most current errors are Prettier formatting; `lint:fix` clears them)
+
+## Environment Variables / Secrets
+
 - `DATABASE_URL` — PostgreSQL connection string
-- `AI_INTEGRATIONS_OPENAI_API_KEY` — OpenAI API key
-- `AI_INTEGRATIONS_OPENAI_BASE_URL` — OpenAI API base URL
-- `REPLIT_DEV_DOMAIN` — Used for Expo proxy and CORS
-- `EXPO_PUBLIC_DOMAIN` — Client-side API URL configuration
-
-### Notable NPM Packages
-- **expo** (SDK 54) — Mobile app framework
-- **express** — Backend API server
-- **drizzle-orm** + **drizzle-kit** — Database ORM and migration tooling
-- **openai** — OpenAI SDK
-- **@tanstack/react-query** — Server state management (set up but lightly used)
-- **react-native-reanimated** — Animations
-- **react-native-svg** — Charts on Stats screen
-- **react-native-view-shot** — Screenshot capture for sharing diary entries
-- **expo-video** — Video playback in diary entries
-- **expo-image-picker** — Photo/video selection for entries and profile
-- **p-limit** / **p-retry** — Batch processing utilities
+- `JWT_SECRET` (or `SESSION_SECRET`) — **required**, signs login tokens
+- `AI_INTEGRATIONS_OPENAI_API_KEY`, `AI_INTEGRATIONS_OPENAI_BASE_URL` — OpenAI for AI insights
+- `GOOGLE_CLIENT_IDS` — server, comma-separated Google OAuth client IDs
+- `EXPO_PUBLIC_GOOGLE_CLIENT_ID` — app, Google OAuth client ID
+- `EXPO_PUBLIC_DOMAIN` — app, API server address
+- `ALLOW_DEV_UPGRADE` — set to `true` only for testing the Pro upgrade
+- `REPLIT_DEV_DOMAIN`, `REPLIT_DOMAINS`, `PORT` — set by Replit

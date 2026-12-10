@@ -10,6 +10,10 @@ WebBrowser.maybeCompleteAuthSession();
 
 const ONBOARDING_KEY = "@soccer_diary_onboarded";
 const USER_CACHE_KEY = "@soccer_diary_user_cache";
+const XP_STORAGE_KEY = "@soccer_diary_xp";
+const EARNED_BADGES_STORAGE_KEY = "@soccer_diary_earned_badges";
+const FRIENDS_STORAGE_KEY = "@soccer_diary_friends";
+const COUNTRY_STORAGE_KEY = "@soccer_diary_country";
 
 export interface AuthUser {
   id: string;
@@ -31,6 +35,7 @@ interface AuthContextType {
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   updateUser: (updates: Partial<AuthUser>) => Promise<void>;
   completeOnboarding: () => Promise<void>;
 }
@@ -42,10 +47,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isOnboarded, setIsOnboarded] = useState(false);
 
-  const clearSession = async () => {
+  const clearSession = async (additionalStorageKeys: string[] = []) => {
     queryClient.clear();
     setUser(null);
-    await Promise.all([deleteToken(), AsyncStorage.removeItem(USER_CACHE_KEY)]);
+    await Promise.all([
+      deleteToken(),
+      AsyncStorage.multiRemove([USER_CACHE_KEY, ...additionalStorageKeys]),
+    ]);
   };
 
   useEffect(() => {
@@ -179,6 +187,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clearSession();
   };
 
+  const deleteAccount = async () => {
+    if (!user) {
+      throw new Error("You must be signed in to delete your account.");
+    }
+
+    const userId = user.id;
+    await apiRequest("DELETE", "/api/auth/me");
+    await clearSession([
+      `${XP_STORAGE_KEY}_${userId}`,
+      EARNED_BADGES_STORAGE_KEY,
+      `${EARNED_BADGES_STORAGE_KEY}_${userId}`,
+      `${FRIENDS_STORAGE_KEY}_${userId}`,
+      `${COUNTRY_STORAGE_KEY}_${userId}`,
+    ]);
+  };
+
   const updateUser = async (updates: Partial<AuthUser>) => {
     if (!user) return;
 
@@ -212,6 +236,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInWithEmail,
         signUpWithEmail,
         signOut,
+        deleteAccount,
         updateUser,
         completeOnboarding,
       }}

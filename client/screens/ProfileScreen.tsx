@@ -100,13 +100,16 @@ export default function ProfileScreen() {
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-  const { user, signOut } = useAuth();
+  const { user, signOut, deleteAccount } = useAuth();
   const { entries, stats } = useDiary();
   const { isPremium, subscriptionTier } = usePremium();
   const { getLevelInfo } = useXP();
   const levelInfo = getLevelInfo();
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [deleteAccountModalVisible, setDeleteAccountModalVisible] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState("");
 
   const handleEditProfile = () => {
     navigation.navigate("EditProfile");
@@ -122,6 +125,25 @@ export default function ProfileScreen() {
     await signOut();
     setLogoutModalVisible(false);
     navigation.reset({ index: 0, routes: [{ name: "Auth" }] });
+  };
+
+  const confirmDeleteAccount = async () => {
+    setIsDeletingAccount(true);
+    setDeleteAccountError("");
+    try {
+      await deleteAccount();
+      setDeleteAccountModalVisible(false);
+      navigation.reset({ index: 0, routes: [{ name: "Auth" }] });
+    } catch (error) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setDeleteAccountError(
+        error instanceof Error
+          ? error.message
+          : "We couldn't delete your account. Please try again."
+      );
+    } finally {
+      setIsDeletingAccount(false);
+    }
   };
 
   const formatMinutes = (minutes: number): string => {
@@ -274,6 +296,16 @@ export default function ProfileScreen() {
           destructive
           showChevron={false}
         />
+        <SettingsRow
+          icon="trash-2"
+          label="Delete Account"
+          onPress={() => {
+            setDeleteAccountError("");
+            setDeleteAccountModalVisible(true);
+          }}
+          destructive
+          showChevron={false}
+        />
       </Animated.View>
     </KeyboardAwareScrollViewCompat>
 
@@ -307,6 +339,58 @@ export default function ProfileScreen() {
             variant="outline"
             onPress={() => setLogoutModalVisible(false)}
             disabled={isLoggingOut}
+          >
+            Cancel
+          </Button>
+        </Pressable>
+      </Pressable>
+    </Modal>
+
+    <Modal
+      visible={deleteAccountModalVisible}
+      transparent
+      animationType="fade"
+      onRequestClose={() => {
+        if (!isDeletingAccount) setDeleteAccountModalVisible(false);
+      }}
+    >
+      <Pressable
+        style={logoutModalStyles.overlay}
+        onPress={() => {
+          if (!isDeletingAccount) setDeleteAccountModalVisible(false);
+        }}
+      >
+        <Pressable style={logoutModalStyles.card} onPress={(e) => e.stopPropagation()}>
+          <View style={logoutModalStyles.iconWrap}>
+            <Feather name="trash-2" size={28} color={Colors.dark.error} />
+          </View>
+          <ThemedText type="h3" style={logoutModalStyles.title}>Delete Account</ThemedText>
+          <ThemedText type="body" style={logoutModalStyles.subtitle}>
+            Delete your account? This permanently deletes your account and all your training entries. This can&apos;t be undone.
+          </ThemedText>
+          {deleteAccountError ? (
+            <ThemedText type="small" style={deleteAccountModalStyles.error}>
+              {deleteAccountError}
+            </ThemedText>
+          ) : null}
+          <Button
+            onPress={confirmDeleteAccount}
+            disabled={isDeletingAccount}
+            style={logoutModalStyles.logoutBtn}
+          >
+            {isDeletingAccount ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              "Delete Account"
+            )}
+          </Button>
+          <Button
+            variant="outline"
+            onPress={() => {
+              setDeleteAccountError("");
+              setDeleteAccountModalVisible(false);
+            }}
+            disabled={isDeletingAccount}
           >
             Cancel
           </Button>
@@ -356,6 +440,14 @@ const logoutModalStyles = StyleSheet.create({
     width: "100%",
     marginBottom: Spacing.sm,
     backgroundColor: "#FF5252",
+  },
+});
+
+const deleteAccountModalStyles = StyleSheet.create({
+  error: {
+    color: Colors.dark.error,
+    textAlign: "center",
+    marginBottom: Spacing.md,
   },
 });
 
