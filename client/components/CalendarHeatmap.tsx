@@ -4,6 +4,7 @@ import { View, StyleSheet } from "react-native";
 import { ThemedText } from "@/components/ThemedText";
 import { Colors, Spacing } from "@/constants/theme";
 import { DiaryEntry } from "@/contexts/DiaryContext";
+import { parseDateKey, toDateKey } from "@/lib/dates";
 
 interface CalendarHeatmapProps {
   entries: DiaryEntry[];
@@ -41,7 +42,7 @@ export function CalendarHeatmap({ entries, weeks = 12 }: CalendarHeatmapProps) {
 
     const durationMap: Record<string, number> = {};
     entries.forEach((entry) => {
-      const dateKey = entry.date.split("T")[0];
+      const dateKey = toDateKey(parseDateKey(entry.date));
       durationMap[dateKey] = (durationMap[dateKey] || 0) + entry.duration;
     });
 
@@ -55,7 +56,7 @@ export function CalendarHeatmap({ entries, weeks = 12 }: CalendarHeatmapProps) {
         const dayIndex = col * 7 + row;
         const date = new Date(startDate);
         date.setDate(startDate.getDate() + dayIndex);
-        const dateKey = date.toISOString().split("T")[0];
+        const dateKey = toDateKey(date);
         const minutes = durationMap[dateKey] || 0;
         week.push({ date, minutes });
 

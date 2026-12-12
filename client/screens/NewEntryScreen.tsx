@@ -34,6 +34,7 @@ import { MoodSlider } from "@/components/MoodSlider";
 import { SkillSelector } from "@/components/SkillSelector";
 import { Colors, Spacing, BorderRadius, SkillCategory, MoodColors } from "@/constants/theme";
 import { useDiary, DiaryEntry } from "@/contexts/DiaryContext";
+import { todayKey } from "@/lib/dates";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NewEntryRouteProp = RouteProp<RootStackParamList, "NewEntry">;
@@ -446,7 +447,7 @@ export default function NewEntryScreen() {
   const existingEntry = route.params?.entry;
   const isEditing = !!existingEntry;
 
-  const [date, setDate] = useState(existingEntry?.date || new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(existingEntry?.date || todayKey());
   const [mood, setMood] = useState(existingEntry?.mood || 3);
   const [duration, setDuration] = useState(existingEntry?.duration?.toString() || "");
   const [reflection, setReflection] = useState(existingEntry?.reflection || "");

@@ -20,6 +20,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { useDiary, DiaryEntry, DiaryStats } from "@/contexts/DiaryContext";
 import { useXP } from "@/contexts/XPContext";
+import { parseDateKey, toDateKey } from "@/lib/dates";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 const formatMinutes = (minutes: number): string => {
@@ -71,10 +72,10 @@ function WeeklyBanner({ entries, stats }: { entries: DiaryEntry[]; stats: DiaryS
     const startOfWeek = new Date(now);
     startOfWeek.setDate(now.getDate() - now.getDay());
     startOfWeek.setHours(0, 0, 0, 0);
+    const startOfWeekKey = toDateKey(startOfWeek);
 
     const thisWeekEntries = entries.filter((e) => {
-      const d = new Date(e.date);
-      return d >= startOfWeek;
+      return toDateKey(parseDateKey(e.date)) >= startOfWeekKey;
     });
 
     const weeklyMinutes = thisWeekEntries.reduce((sum, e) => sum + e.duration, 0);

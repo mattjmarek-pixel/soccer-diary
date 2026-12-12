@@ -38,6 +38,7 @@ import { useDiary, DiaryEntry } from "@/contexts/DiaryContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePremium } from "@/contexts/PremiumContext";
 import { ACHIEVEMENTS } from "@/constants/achievements";
+import { parseDateKey, toDateKey } from "@/lib/dates";
 
 const FRIENDS_STORAGE_BASE_KEY = "@soccer_diary_friends";
 const COUNTRY_STORAGE_KEY = "@soccer_diary_country";
@@ -158,7 +159,10 @@ function getWeekSessionCount(entries: DiaryEntry[]): number {
   const weekStart = new Date(now);
   weekStart.setDate(weekStart.getDate() - weekStart.getDay());
   weekStart.setHours(0, 0, 0, 0);
-  return entries.filter((e) => new Date(e.date) >= weekStart).length;
+  const weekStartKey = toDateKey(weekStart);
+  return entries.filter(
+    (e) => toDateKey(parseDateKey(e.date)) >= weekStartKey,
+  ).length;
 }
 
 function getWeeklyMinutes(entries: DiaryEntry[]): number {
@@ -166,8 +170,9 @@ function getWeeklyMinutes(entries: DiaryEntry[]): number {
   const weekStart = new Date(now);
   weekStart.setDate(weekStart.getDate() - weekStart.getDay());
   weekStart.setHours(0, 0, 0, 0);
+  const weekStartKey = toDateKey(weekStart);
   return entries
-    .filter((e) => new Date(e.date) >= weekStart)
+    .filter((e) => toDateKey(parseDateKey(e.date)) >= weekStartKey)
     .reduce((sum, e) => sum + e.duration, 0);
 }
 

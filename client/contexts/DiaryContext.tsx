@@ -10,6 +10,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { SkillCategory, getLevelInfo } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { parseDateKey, todayKey, toDateKey } from "@/lib/dates";
 import { apiRequest } from "@/lib/query-client";
 
 export interface DiaryEntry {
@@ -230,36 +231,22 @@ export function DiaryProvider({ children }: { children: ReactNode }) {
     const totalEntries = entries.length;
     const totalMinutes = entries.reduce((sum, e) => sum + e.duration, 0);
 
-    let currentStreak = 0;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const sortedDates = [
-      ...new Set(
-        entries.map((e) => {
-          const d = new Date(e.date);
-          d.setHours(0, 0, 0, 0);
-          return d.getTime();
-        })
-      ),
-    ].sort((a, b) => b - a);
-
-    for (let i = 0; i < sortedDates.length; i++) {
-      const expected = new Date(today);
-      expected.setDate(expected.getDate() - i);
-      expected.setHours(0, 0, 0, 0);
-
-      if (sortedDates[i] === expected.getTime()) {
-        currentStreak++;
-      } else if (i === 0 && sortedDates[i] === today.getTime() - 86400000) {
-        currentStreak++;
-      } else {
-        break;
-      }
+    const entryDateKeys = new Set(
+      entries.map((entry) => toDateKey(parseDateKey(entry.date))),
+    );
+    const today = todayKey();
+    const hasLoggedToday = entryDateKeys.has(today);
+    const streakDate = parseDateKey(today);
+    if (!hasLoggedToday) {
+      streakDate.setDate(streakDate.getDate() - 1);
     }
 
-    const todayStr = today.toDateString();
-    const hasLoggedToday = entries.some((e) => new Date(e.date).toDateString() === todayStr);
+    let currentStreak = 0;
+    while (entryDateKeys.has(toDateKey(streakDate))) {
+      currentStreak++;
+      streakDate.setDate(streakDate.getDate() - 1);
+    }
+
     const streakAtRisk = !hasLoggedToday && currentStreak > 0;
 
     return { totalEntries, totalMinutes, currentStreak, hasLoggedToday, streakAtRisk };

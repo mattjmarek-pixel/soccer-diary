@@ -9,6 +9,7 @@ import Animated, {
 
 import { ThemedText } from "@/components/ThemedText";
 import { Colors, Spacing, BorderRadius, MoodColors, SkillCategory } from "@/constants/theme";
+import { parseDateKey } from "@/lib/dates";
 
 interface DiaryEntryCardProps {
   date: string;
@@ -55,7 +56,7 @@ export function DiaryEntryCard({
     scale.value = withSpring(1, { damping: 15, stiffness: 150 });
   };
 
-  const formattedDate = new Date(date).toLocaleDateString("en-US", {
+  const formattedDate = parseDateKey(date).toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",

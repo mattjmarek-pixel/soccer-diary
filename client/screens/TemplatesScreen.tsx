@@ -11,6 +11,7 @@ import { Card } from "@/components/Card";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { usePremium } from "@/contexts/PremiumContext";
 import { TRAINING_TEMPLATES, TrainingTemplate } from "@/constants/templates";
+import { todayKey } from "@/lib/dates";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 export default function TemplatesScreen() {
@@ -41,7 +42,7 @@ export default function TemplatesScreen() {
       entry: {
         id: "",
         userId: "",
-        date: new Date().toISOString().split("T")[0],
+        date: todayKey(),
         mood: 3,
         duration: template.duration,
         reflection: "",

@@ -25,6 +25,7 @@ import { Card } from "@/components/Card";
 import { Colors, Spacing, BorderRadius, MoodColors } from "@/constants/theme";
 import { useDiary } from "@/contexts/DiaryContext";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { parseDateKey } from "@/lib/dates";
 
 type DiaryDetailRouteProp = RouteProp<RootStackParamList, "DiaryDetail">;
 type DiaryDetailNavigationProp = NativeStackNavigationProp<RootStackParamList, "DiaryDetail">;
@@ -91,7 +92,7 @@ export default function DiaryDetailScreen() {
 
   useLayoutEffect(() => {
     if (entry) {
-      const formattedDate = new Date(entry.date).toLocaleDateString("en-US", {
+      const formattedDate = parseDateKey(entry.date).toLocaleDateString("en-US", {
         month: "short",
         day: "numeric",
         year: "numeric",
@@ -262,7 +263,7 @@ export default function DiaryDetailScreen() {
           ) : null}
           <View style={styles.shareFooterRow}>
             <ThemedText style={styles.shareDate}>
-              {new Date(entry.date).toLocaleDateString("en-US", {
+              {parseDateKey(entry.date).toLocaleDateString("en-US", {
                 weekday: "short",
                 month: "short",
                 day: "numeric",

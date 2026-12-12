@@ -18,6 +18,7 @@ import { StatCard } from "@/components/StatCard";
 import { CalendarHeatmap } from "@/components/CalendarHeatmap";
 import { Colors, Spacing, BorderRadius, MoodColors, SkillCategories } from "@/constants/theme";
 import { useDiary } from "@/contexts/DiaryContext";
+import { parseDateKey, toDateKey } from "@/lib/dates";
 
 const CHART_HEIGHT = 200;
 const BAR_CHART_HEIGHT = 180;
@@ -48,7 +49,7 @@ const getLast14Days = () => {
   for (let i = 13; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(today.getDate() - i);
-    days.push(d.toISOString().split("T")[0]);
+    days.push(toDateKey(d));
   }
   return days;
 };
@@ -182,7 +183,7 @@ export default function StatsScreen() {
   const moodData = useMemo(() => {
     const dateMap: Record<string, number[]> = {};
     entries.forEach((entry) => {
-      const dateKey = entry.date.split("T")[0];
+      const dateKey = toDateKey(parseDateKey(entry.date));
       if (last14Days.includes(dateKey)) {
         if (!dateMap[dateKey]) dateMap[dateKey] = [];
         dateMap[dateKey].push(entry.mood);
@@ -200,7 +201,7 @@ export default function StatsScreen() {
   const durationData = useMemo(() => {
     const dateMap: Record<string, number> = {};
     entries.forEach((entry) => {
-      const dateKey = entry.date.split("T")[0];
+      const dateKey = toDateKey(parseDateKey(entry.date));
       if (last14Days.includes(dateKey)) {
         dateMap[dateKey] = (dateMap[dateKey] || 0) + entry.duration;
       }
@@ -343,7 +344,7 @@ export default function StatsScreen() {
             {moodData.map((d, i) => {
               if (i % 3 !== 0) return null;
               const x = PADDING_LEFT + (i / (moodData.length - 1)) * drawableWidth;
-              const dateLabel = new Date(d.date).getDate().toString();
+              const dateLabel = parseDateKey(d.date).getDate().toString();
               return (
                 <SvgText
                   key={`xlabel-${i}`}
@@ -433,7 +434,7 @@ export default function StatsScreen() {
                       fill={Colors.dark.textSecondary}
                       textAnchor="middle"
                     >
-                      {new Date(d.date).getDate()}
+                      {parseDateKey(d.date).getDate()}
                     </SvgText>
                   ) : null}
                 </React.Fragment>
