@@ -4,6 +4,7 @@ import { eq, and, desc, sql } from "drizzle-orm";
 import { rateLimit } from "express-rate-limit";
 import OpenAI from "openai";
 import bcrypt from "bcryptjs";
+import { z } from "zod";
 import { db } from "./db/index";
 import { users, diaryEntries, waitlist } from "../shared/schema";
 import { computeEntryXp } from "../shared/xp";
@@ -16,6 +17,125 @@ import {
 } from "./oauth";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isValidDateKey(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return (
+    Number.isFinite(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+}
+
+function latestAllowedEntryDateKey(): string {
+  const now = new Date();
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1),
+  )
+    .toISOString()
+    .slice(0, 10);
+}
+
+const entryDateSchema = z
+  .string({
+    required_error: "date is required",
+    invalid_type_error: "date must be a YYYY-MM-DD string",
+  })
+  .refine(isValidDateKey, "date must be a valid YYYY-MM-DD date")
+  .refine(
+    (value) => !isValidDateKey(value) || value <= latestAllowedEntryDateKey(),
+    "date can't be more than 1 day in the future",
+  );
+
+const entrySkillSchema = z.object({
+  category: z.string({
+    required_error: "Each skill needs a category string",
+    invalid_type_error: "Each skill category must be a string",
+  }),
+  notes: z
+    .string({
+      required_error: "Each skill needs notes as a string",
+      invalid_type_error: "Each skill's notes must be a string",
+    })
+    .max(500, "Each skill's notes must be 500 characters or fewer"),
+});
+
+const entryFieldsSchema = z.object({
+  date: entryDateSchema,
+  mood: z
+    .number({
+      required_error: "mood is required",
+      invalid_type_error: "mood must be a whole number from 1 to 5",
+    })
+    .int("mood must be a whole number from 1 to 5")
+    .min(1, "mood must be a whole number from 1 to 5")
+    .max(5, "mood must be a whole number from 1 to 5"),
+  durationMinutes: z
+    .number({
+      required_error: "durationMinutes is required",
+      invalid_type_error: "durationMinutes must be a whole number from 1 to 300",
+    })
+    .int("durationMinutes must be a whole number from 1 to 300")
+    .min(1, "durationMinutes must be a whole number from 1 to 300")
+    .max(300, "durationMinutes must be a whole number from 1 to 300"),
+  notes: z
+    .string({
+      invalid_type_error: "notes must be a string",
+    })
+    .max(2000, "notes must be 2000 characters or fewer")
+    .optional(),
+  skills: z
+    .array(entrySkillSchema, {
+      invalid_type_error: "skills must be an array",
+    })
+    .max(10, "skills must contain 10 items or fewer")
+    .optional(),
+  mediaType: z
+    .enum(["photo", "video"], {
+      invalid_type_error: 'mediaType must be "photo", "video", or null',
+    })
+    .nullable()
+    .optional(),
+});
+
+const createEntrySchema = entryFieldsSchema;
+const updateEntrySchema = entryFieldsSchema.partial();
+
+const profilePatchSchema = z
+  .object({
+    name: z
+      .string({ invalid_type_error: "name must be a string" })
+      .min(1, "name must not be empty")
+      .max(50, "name must be 50 characters or fewer")
+      .refine((value) => value.trim().length > 0, "name must not be empty"),
+    age: z
+      .number({ invalid_type_error: "age must be a whole number from 5 to 99, or null" })
+      .int("age must be a whole number from 5 to 99, or null")
+      .min(5, "age must be a whole number from 5 to 99, or null")
+      .max(99, "age must be a whole number from 5 to 99, or null")
+      .nullable(),
+    team: z
+      .string({ invalid_type_error: "team must be a string or null" })
+      .max(50, "team must be 50 characters or fewer")
+      .nullable(),
+    position: z
+      .string({ invalid_type_error: "position must be a string or null" })
+      .max(50, "position must be 50 characters or fewer")
+      .nullable(),
+    preferredFoot: z
+      .enum(["left", "right", "both"], {
+        invalid_type_error: 'preferredFoot must be "left", "right", "both", or null',
+      })
+      .nullable(),
+  })
+  .partial();
+
+function validationMessage(error: z.ZodError): string {
+  return error.issues[0]?.message ?? "Invalid request";
+}
 
 const authSessionRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -285,15 +405,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
    */
   app.patch("/api/auth/me", requireAuth, async (req, res) => {
     try {
-      const { name, avatarUrl, team, position, preferredFoot, age } = req.body;
+      const body = req.body ?? {};
+      const validation = profilePatchSchema.safeParse(body);
+      if (!validation.success) {
+        return res
+          .status(400)
+          .json({ message: validationMessage(validation.error) });
+      }
 
-      const updates: Partial<typeof users.$inferInsert> = {};
-      if (name !== undefined) updates.name = name;
-      if (avatarUrl !== undefined) updates.avatarUrl = avatarUrl;
-      if (team !== undefined) updates.team = team;
-      if (position !== undefined) updates.position = position;
-      if (preferredFoot !== undefined) updates.preferredFoot = preferredFoot;
-      if (age !== undefined) updates.age = age;
+      const updates = Object.fromEntries(
+        Object.entries(validation.data).filter(([, value]) => value !== undefined),
+      ) as Partial<typeof users.$inferInsert>;
+      if (body.avatarUrl !== undefined) {
+        updates.avatarUrl = body.avatarUrl;
+      }
+      if (Object.keys(updates).length === 0) {
+        return res
+          .status(400)
+          .json({ message: "At least one profile field must be provided" });
+      }
 
       const [updated] = await db
         .update(users)
@@ -375,21 +505,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
    */
   app.post("/api/entries", requireAuth, async (req, res) => {
     try {
+      const body = req.body ?? {};
+      const validation = createEntrySchema.safeParse(body);
+      if (!validation.success) {
+        return res
+          .status(400)
+          .json({ message: validationMessage(validation.error) });
+      }
+
       const {
         date,
         mood,
         durationMinutes,
         notes,
         skills,
-        videoUrl,
         mediaType,
-      } = req.body;
-
-      if (!date || mood === undefined || durationMinutes === undefined) {
-        return res
-          .status(400)
-          .json({ message: "date, mood, and durationMinutes are required" });
-      }
+      } = validation.data;
+      const videoUrl = body.videoUrl;
 
       const [entry] = await db
         .insert(diaryEntries)
@@ -423,15 +555,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/entries/:id", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
+      const body = req.body ?? {};
+      const validation = updateEntrySchema.safeParse(body);
+      if (!validation.success) {
+        return res
+          .status(400)
+          .json({ message: validationMessage(validation.error) });
+      }
+
       const {
         date,
         mood,
         durationMinutes,
         notes,
         skills,
-        videoUrl,
         mediaType,
-      } = req.body;
+      } = validation.data;
+      const videoUrl = body.videoUrl;
 
       const existing = await db
         .select()
@@ -537,16 +677,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
    */
   app.post("/api/waitlist", waitlistRateLimiter, async (req, res) => {
     try {
-      const { email } = req.body;
-      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      const validation = z
+        .string({
+          invalid_type_error: "A valid email address is required",
+        })
+        .trim()
+        .toLowerCase()
+        .email("A valid email address is required")
+        .safeParse(req.body?.email);
+      if (!validation.success) {
         return res
           .status(400)
-          .json({ message: "A valid email address is required" });
+          .json({ message: validationMessage(validation.error) });
       }
 
       await db
         .insert(waitlist)
-        .values({ email: email.toLowerCase() })
+        .values({ email: validation.data })
         .onConflictDoNothing();
 
       return res.json({
