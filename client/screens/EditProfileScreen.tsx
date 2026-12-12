@@ -51,11 +51,22 @@ export default function EditProfileScreen() {
       return;
     }
 
+    const trimmedAge = age.trim();
+    const numericAge = Number(trimmedAge);
+    if (
+      trimmedAge &&
+      (!Number.isInteger(numericAge) || numericAge < 5 || numericAge > 99)
+    ) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert("Invalid Age", "Age must be between 5 and 99");
+      return;
+    }
+
     setIsSaving(true);
     try {
       await updateUser({
         name: name.trim(),
-        age: age ? parseInt(age) : undefined,
+        age: trimmedAge ? numericAge : undefined,
         team: team.trim() || undefined,
         position: position || undefined,
         preferredFoot,
@@ -66,7 +77,11 @@ export default function EditProfileScreen() {
       navigation.goBack();
     } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Error", "Failed to update profile. Please try again.");
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "Failed to update profile. Please try again.";
+      Alert.alert("Error", message);
     } finally {
       setIsSaving(false);
     }
@@ -139,6 +154,7 @@ export default function EditProfileScreen() {
           onChangeText={setName}
           placeholder="Your name"
           placeholderTextColor={Colors.dark.textSecondary}
+          maxLength={50}
           testID="input-name"
         />
       </View>
@@ -168,6 +184,7 @@ export default function EditProfileScreen() {
           onChangeText={setTeam}
           placeholder="Your team name"
           placeholderTextColor={Colors.dark.textSecondary}
+          maxLength={50}
           testID="input-team"
         />
       </View>

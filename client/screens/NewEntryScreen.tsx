@@ -310,6 +310,7 @@ function DurationStep({ value, onChange }: { value: string; onChange: (v: string
         placeholder="Custom minutes..."
         placeholderTextColor={Colors.dark.textSecondary}
         keyboardType="number-pad"
+        maxLength={3}
         testID="input-duration"
       />
     </View>
@@ -351,6 +352,7 @@ function NotesStep({ value, onChange }: { value: string; onChange: (v: string) =
         onChangeText={onChange}
         placeholder="e.g. Worked hard on first touch drills, felt sharp in the final 20 minutes..."
         placeholderTextColor={Colors.dark.textSecondary}
+        maxLength={2000}
         multiline
         textAlignVertical="top"
         autoFocus
@@ -560,10 +562,13 @@ export default function NewEntryScreen() {
 
   const handleSave = async () => {
     if (isSaving) return;
-    const mins = parseInt(duration);
-    if (!duration || mins <= 0) {
+    const mins = Number(duration);
+    if (!Number.isInteger(mins) || mins < 1 || mins > 300) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Missing Duration", "Please enter how long you trained.");
+      Alert.alert(
+        "Invalid Duration",
+        "Duration must be between 1 and 300 minutes",
+      );
       if (!isEditing) { setNavDir(1); setCurrentStep(1); }
       return;
     }
@@ -588,9 +593,13 @@ export default function NewEntryScreen() {
         setXpFlashAmount(savedEntry.xpAwarded ?? 0);
         setTimeout(() => setIsCelebrating(true), 750);
       }
-    } catch {
+    } catch (error) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("Error", "Failed to save entry. Please try again.");
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "Failed to save entry. Please try again.";
+      Alert.alert("Error", message);
     } finally {
       setIsSaving(false);
     }
@@ -649,6 +658,7 @@ export default function NewEntryScreen() {
             placeholder="e.g. 90"
             placeholderTextColor={Colors.dark.textSecondary}
             keyboardType="number-pad"
+            maxLength={3}
             testID="input-duration"
           />
         </View>
@@ -660,6 +670,7 @@ export default function NewEntryScreen() {
             onChangeText={setReflection}
             placeholder="Write about your session..."
             placeholderTextColor={Colors.dark.textSecondary}
+            maxLength={2000}
             multiline
             numberOfLines={4}
             textAlignVertical="top"

@@ -126,8 +126,8 @@ const profilePatchSchema = z
       .max(50, "position must be 50 characters or fewer")
       .nullable(),
     preferredFoot: z
-      .enum(["left", "right", "both"], {
-        invalid_type_error: 'preferredFoot must be "left", "right", "both", or null',
+      .enum(["Left", "Right", "Both"], {
+        invalid_type_error: 'preferredFoot must be "Left", "Right", "Both", or null',
       })
       .nullable(),
   })

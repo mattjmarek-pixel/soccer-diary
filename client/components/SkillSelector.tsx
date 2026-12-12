@@ -127,6 +127,7 @@ export function SkillSelector({ selectedSkills, onChange }: SkillSelectorProps) 
                 onChangeText={(text) => updateSkillNotes(skill.category, text)}
                 placeholder={`What did you work on for ${skill.category}?`}
                 placeholderTextColor={Colors.dark.textSecondary}
+                maxLength={500}
                 multiline
                 numberOfLines={2}
               />
