@@ -18,7 +18,7 @@ import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 import { useDiary } from "@/contexts/DiaryContext";
 import { usePremium } from "@/contexts/PremiumContext";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
-import { getApiUrl } from "@/lib/query-client";
+import { apiRequest } from "@/lib/query-client";
 
 interface InsightsData {
   insights: string[];
@@ -47,29 +47,15 @@ export default function InsightsScreen() {
 
     setIsLoading(true);
     try {
-      const recentEntries = entries.slice(0, 20).map((e) => ({
-        date: e.date,
-        mood: e.mood,
-        duration: e.duration,
-        reflection: e.reflection,
-        skills: e.skills.map((s) => ({ category: s.category, notes: s.notes })),
-      }));
-
-      const url = new URL("/api/ai-insights", getApiUrl());
-      const response = await fetch(url.toString(), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entries: recentEntries }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to get insights");
-      }
-
+      const response = await apiRequest("POST", "/api/ai-insights");
       const data = await response.json();
       setInsights(data);
     } catch (error) {
-      Alert.alert("Error", "Failed to generate insights. Please try again.");
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "Failed to generate insights. Please try again.";
+      Alert.alert("Error", message);
     } finally {
       setIsLoading(false);
     }

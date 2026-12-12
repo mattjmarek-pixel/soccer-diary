@@ -45,7 +45,7 @@ Preferred communication style: Simple, everyday language.
   - `DELETE /api/auth/me` — permanently delete the signed-in user's account
   - `GET /api/entries`, `POST /api/entries`, `PUT /api/entries/:id`, `DELETE /api/entries/:id` — diary entries for the signed-in user only
   - `POST /api/waitlist` — add an email to the Pro waitlist (no auth, rate limited)
-  - `POST /api/ai-insights` — sends entries to OpenAI (gpt-4o-mini) and returns `insights`, `weeklyTip`, `moodAnalysis`, `skillRecommendation`. Requires auth, rate limited 10/hour per user.
+  - `POST /api/ai-insights` — Pro-only; ignores the request body and analyzes the signed-in user's 20 most recent diary entries. Requires at least 3 entries; notes are limited to 500 characters each before sending to OpenAI. Returns `insights`, `weeklyTip`, `moodAnalysis`, `skillRecommendation`. Requires auth, rate limited 10/hour per user.
   - `GET /api/me` — signed-in user's profile including `isPremium`
   - `POST /api/upgrade` — marks the user as Pro. **Disabled unless `ALLOW_DEV_UPGRADE=true`.** Placeholder until real payments exist.
 
@@ -78,7 +78,7 @@ Preferred communication style: Simple, everyday language.
 - `PremiumContext` reads `isPremium` from `GET /api/me`. Every Pro feature is currently gated by that one flag.
 - Pro features: AI insights, advanced charts, unlimited entries, video attachments, social sharing, premium training templates.
 - **No real payments yet.** The Upgrade screen says Pro is "coming soon" and collects waitlist emails.
-- The AI insights route checks login but does **not** check `isPremium` on the server yet. Only the app hides it from free users.
+- The AI insights route enforces Pro access on the server and builds its prompt from the user's most recent saved entries.
 
 ### Still stored on the phone (not on the server)
 
@@ -104,7 +104,6 @@ Do not assume these are done:
 4. No privacy policy or terms of service page
 5. No `eas.json` / EAS Build setup for store builds
 6. No real payments for Pro
-7. AI insights not checked for Pro on the server
 
 ## Build & Dev Scripts
 

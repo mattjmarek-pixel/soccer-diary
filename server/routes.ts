@@ -567,25 +567,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
     aiInsightsRateLimiter,
     async (req, res) => {
       try {
-        const { entries } = req.body;
+        const [user] = await db
+          .select({ isPremium: users.isPremium })
+          .from(users)
+          .where(eq(users.id, req.user!.userId))
+          .limit(1);
 
-        if (!entries || !Array.isArray(entries) || entries.length === 0) {
+        if (!user) {
+          return res.status(404).json({ message: "User not found" });
+        }
+
+        if (!user.isPremium) {
+          return res
+            .status(403)
+            .json({ message: "AI Insights is a Pro feature" });
+        }
+
+        const entries = await db
+          .select()
+          .from(diaryEntries)
+          .where(eq(diaryEntries.userId, req.user!.userId))
+          .orderBy(desc(diaryEntries.date), desc(diaryEntries.createdAt))
+          .limit(20);
+
+        if (entries.length < 3) {
           return res.status(400).json({
-            message: "Please provide at least one diary entry for analysis.",
+            message: "Log at least 3 training sessions to get AI insights.",
           });
         }
 
         const entrySummaries = entries
-          .map(
-            (entry: {
-              date: string;
-              mood: number;
-              duration: number;
-              reflection: string;
-              skills: { category: string; notes: string }[];
-            }) =>
-              `Date: ${entry.date}, Mood: ${entry.mood}/5, Duration: ${entry.duration} min, Reflection: "${entry.reflection}", Skills: ${entry.skills.map((s) => `${s.category} (${s.notes})`).join(", ")}`,
-          )
+          .map((entry) => {
+            const notes =
+              typeof entry.notes === "string" ? entry.notes.slice(0, 500) : "";
+            const skills = Array.isArray(entry.skills)
+              ? entry.skills
+                  .filter(
+                    (skill) => typeof skill === "object" && skill !== null,
+                  )
+                  .map((skill) => {
+                    const item = skill as {
+                      category?: unknown;
+                      notes?: unknown;
+                    };
+                    const category =
+                      typeof item.category === "string"
+                        ? item.category
+                        : "Skill";
+                    const skillNotes =
+                      typeof item.notes === "string"
+                        ? ` (${item.notes})`
+                        : "";
+                    return `${category}${skillNotes}`;
+                  })
+              : [];
+
+            return `Date: ${entry.date}, Mood: ${entry.mood}/5, Duration: ${entry.durationMinutes} min, Notes: "${notes}", Skills: ${skills.join(", ")}`;
+          })
           .join("\n");
 
         const response = await openai.chat.completions.create({
