@@ -46,6 +46,14 @@ const SKILL_SHORT: Record<SkillCategory, string> = {
   Fitness: "FIT",
   Tactics: "DEF",
 };
+const CARD_SKILL_ORDER: SkillCategory[] = [
+  "Shooting",
+  "Passing",
+  "Dribbling",
+  "First Touch",
+  "Fitness",
+  "Tactics",
+];
 const BADGE_COLORS = ["#FFC83D", "#5CE0B0", "#91D7FF"];
 
 function getBadgeProgress(
@@ -143,7 +151,7 @@ export default function PlayerCardScreen() {
   const skillRatings = useMemo(() => {
     const counts = Object.fromEntries(SkillCategories.map((category) => [category, 0])) as Record<SkillCategory, number>;
     entries.forEach((entry) => entry.skills.forEach(({ category }) => { counts[category] += 1; }));
-    return SkillCategories.map((category) => ({
+    return CARD_SKILL_ORDER.map((category) => ({
       category,
       rating: entries.length ? Math.round((counts[category] / entries.length) * 100) : 0,
     }));
