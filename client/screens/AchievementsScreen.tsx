@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   counterValue: {
     color: Colors.dark.primary,
     fontSize: 52,
-    fontFamily: "Montserrat_700Bold",
+    fontFamily: "Manrope_800ExtraBold",
   },
   counterTotal: {
     color: Colors.dark.textSecondary,

@@ -244,7 +244,7 @@ export default function ProfileScreen() {
             icon="zap"
             value={stats.currentStreak}
             label="Day Streak"
-            color="#FF6B6B"
+            color={Colors.dark.primary}
           />
         </View>
       </Animated.View>
@@ -262,6 +262,18 @@ export default function ProfileScreen() {
           icon="credit-card"
           label="My Player Card"
           onPress={() => navigation.navigate("PlayerCardModal")}
+          iconColor={Colors.dark.primary}
+        />
+        <SettingsRow
+          icon="award"
+          label="Achievements"
+          onPress={() => (navigation.getParent() as any)?.navigate("AchievementsTab")}
+          iconColor={Colors.dark.primary}
+        />
+        <SettingsRow
+          icon="users"
+          label="Social"
+          onPress={() => (navigation.getParent() as any)?.navigate("SocialTab")}
           iconColor={Colors.dark.primary}
         />
         <SettingsRow
@@ -318,7 +330,7 @@ export default function ProfileScreen() {
       <Pressable style={logoutModalStyles.overlay} onPress={() => setLogoutModalVisible(false)}>
         <Pressable style={logoutModalStyles.card} onPress={(e) => e.stopPropagation()}>
           <View style={logoutModalStyles.iconWrap}>
-            <Feather name="log-out" size={28} color="#FF5252" />
+            <Feather name="log-out" size={28} color={Colors.dark.error} />
           </View>
           <ThemedText type="h3" style={logoutModalStyles.title}>Log Out</ThemedText>
           <ThemedText type="body" style={logoutModalStyles.subtitle}>
@@ -420,7 +432,7 @@ const logoutModalStyles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: "#FF525220",
+    backgroundColor: "rgba(255,133,133,0.12)",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing.lg,
@@ -439,7 +451,7 @@ const logoutModalStyles = StyleSheet.create({
   logoutBtn: {
     width: "100%",
     marginBottom: Spacing.sm,
-    backgroundColor: "#FF5252",
+    backgroundColor: Colors.dark.error,
   },
 });
 
@@ -551,7 +563,7 @@ const styles = StyleSheet.create({
   levelXpValue: {
     fontSize: 16,
     fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
+    fontFamily: "Manrope_800ExtraBold",
   },
   levelXpNext: {
     color: Colors.dark.textSecondary,

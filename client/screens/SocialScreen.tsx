@@ -111,7 +111,7 @@ interface Friend {
 }
 
 const GLOBAL_PLAYERS: LeaderboardPlayer[] = [
-  { id: "p1", name: "Mateo Rodriguez", username: "mateo_cr7", position: "Forward", weeklyMinutes: 840, totalMinutes: 18400, streak: 45, totalSessions: 312, achievementCount: 9, topSkill: "Shooting", level: 28, isPro: true, avatarColor: "#FF6B6B", initials: "MR", age: 17, country: "ESP", ageBracket: "U18" },
+  { id: "p1", name: "Mateo Rodriguez", username: "mateo_cr7", position: "Forward", weeklyMinutes: 840, totalMinutes: 18400, streak: 45, totalSessions: 312, achievementCount: 9, topSkill: "Shooting", level: 28, isPro: true, avatarColor: Colors.dark.error, initials: "MR", age: 17, country: "ESP", ageBracket: "U18" },
   { id: "p2", name: "Jamie Chen", username: "jchen_gk", position: "Goalkeeper", weeklyMinutes: 780, totalMinutes: 16200, streak: 38, totalSessions: 287, achievementCount: 8, topSkill: "Fitness", level: 25, isPro: true, avatarColor: "#4ECDC4", initials: "JC", age: 19, country: "USA", ageBracket: "U21" },
   { id: "p3", name: "Luca Bianchi", username: "luca_mid10", position: "Midfielder", weeklyMinutes: 720, totalMinutes: 14800, streak: 22, totalSessions: 264, achievementCount: 7, topSkill: "Passing", level: 23, isPro: false, avatarColor: "#45B7D1", initials: "LB", age: 16, country: "GER", ageBracket: "U16" },
   { id: "p4", name: "Sofia Andersen", username: "sofia_a11", position: "Forward", weeklyMinutes: 660, totalMinutes: 13600, streak: 31, totalSessions: 241, achievementCount: 7, topSkill: "Dribbling", level: 21, isPro: true, avatarColor: "#96CEB4", initials: "SA", age: 15, country: "USA", ageBracket: "U16" },
@@ -129,7 +129,7 @@ const GLOBAL_PLAYERS: LeaderboardPlayer[] = [
   { id: "p16", name: "Olivia Hart", username: "olivia_h", position: "Defender", weeklyMinutes: 390, totalMinutes: 7400, streak: 9, totalSessions: 134, achievementCount: 3, topSkill: "First Touch", level: 11, isPro: false, avatarColor: "#FF7043", initials: "OH", age: 15, country: "USA", ageBracket: "U16" },
   { id: "p17", name: "Noah Kim", username: "noah_k_gk", position: "Goalkeeper", weeklyMinutes: 310, totalMinutes: 5200, streak: 3, totalSessions: 94, achievementCount: 2, topSkill: "Fitness", level: 8, isPro: false, avatarColor: "#AB47BC", initials: "NK", age: 13, country: "USA", ageBracket: "U14" },
   { id: "p18", name: "Fatima Hassan", username: "fatima_h", position: "Midfielder", weeklyMinutes: 470, totalMinutes: 8900, streak: 12, totalSessions: 161, achievementCount: 4, topSkill: "Passing", level: 14, isPro: true, avatarColor: "#00BCD4", initials: "FH", age: 19, country: "ENG", ageBracket: "U21" },
-  { id: "p19", name: "Ryan Torres", username: "rtorres22", position: "Forward", weeklyMinutes: 350, totalMinutes: 6200, streak: 5, totalSessions: 113, achievementCount: 2, topSkill: "Shooting", level: 10, isPro: false, avatarColor: "#8BC34A", initials: "RT", age: 17, country: "USA", ageBracket: "U18" },
+  { id: "p19", name: "Ryan Torres", username: "rtorres22", position: "Forward", weeklyMinutes: 350, totalMinutes: 6200, streak: 5, totalSessions: 113, achievementCount: 2, topSkill: "Shooting", level: 10, isPro: false, avatarColor: "#5CE0B0", initials: "RT", age: 17, country: "USA", ageBracket: "U18" },
   { id: "p20", name: "Chloe Martin", username: "chloe_m", position: "Defender", weeklyMinutes: 240, totalMinutes: 4200, streak: 1, totalSessions: 76, achievementCount: 1, topSkill: "Tactics", level: 6, isPro: false, avatarColor: "#E91E63", initials: "CM", age: 22, country: "FRA", ageBracket: "Senior" },
 ];
 
@@ -250,7 +250,7 @@ function AvatarBubble({
       </View>
       {isPro ? (
         <View style={[styles.proBadgeDot, { bottom: -2, right: -2 }]}>
-          <ThemedText style={{ fontSize: 6, color: "#121212", fontWeight: "800" }}>PRO</ThemedText>
+          <ThemedText style={{ fontSize: 6, color: Colors.dark.buttonText, fontWeight: "800" }}>PRO</ThemedText>
         </View>
       ) : null}
     </View>

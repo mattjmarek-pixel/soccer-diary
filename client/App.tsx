@@ -5,13 +5,17 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { LinearGradient } from "expo-linear-gradient";
 import * as SplashScreen from "expo-splash-screen";
 import {
   useFonts,
-  Montserrat_400Regular,
-  Montserrat_600SemiBold,
-  Montserrat_700Bold,
-} from "@expo-google-fonts/montserrat";
+  Manrope_200ExtraLight,
+  Manrope_300Light,
+  Manrope_400Regular,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+} from "@expo-google-fonts/manrope";
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
@@ -23,15 +27,18 @@ import { DiaryProvider } from "@/contexts/DiaryContext";
 import { PremiumProvider } from "@/contexts/PremiumContext";
 import { AchievementProvider } from "@/contexts/AchievementContext";
 import { XPProvider } from "@/contexts/XPContext";
-import { Colors } from "@/constants/theme";
+import { Colors, Gradients } from "@/constants/theme";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
-    Montserrat_400Regular,
-    Montserrat_600SemiBold,
-    Montserrat_700Bold,
+    Manrope_200ExtraLight,
+    Manrope_300Light,
+    Manrope_400Regular,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
   });
 
   useEffect(() => {
@@ -55,6 +62,11 @@ export default function App() {
                   <SafeAreaProvider>
                     <GestureHandlerRootView style={styles.root}>
                       <KeyboardProvider>
+                        <LinearGradient
+                          colors={Gradients.screen}
+                          locations={[0, 0.52, 1]}
+                          style={StyleSheet.absoluteFill}
+                        />
                         <NavigationContainer>
                           <RootStackNavigator />
                         </NavigationContainer>

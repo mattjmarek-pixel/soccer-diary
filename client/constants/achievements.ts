@@ -38,7 +38,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     title: "Dedicated Player",
     description: "Log 25 entries",
     icon: "award",
-    color: "#FF6B6B",
+    color: Colors.dark.error,
     isEarned: (_entries, stats) => stats.totalEntries >= 25,
   },
   {
@@ -62,7 +62,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     title: "All-Rounder",
     description: "Practice all 6 skills in one session",
     icon: "target",
-    color: "#9C27B0",
+    color: Colors.dark.success,
     isEarned: (entries) =>
       entries.some((entry) => {
         const categories = new Set(entry.skills.map((s) => s.category));
@@ -83,7 +83,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     title: "Iron Will",
     description: "30-day training streak",
     icon: "shield",
-    color: "#FF6B6B",
+    color: Colors.dark.error,
     isEarned: (_entries, stats) => stats.currentStreak >= 30,
   },
   {
@@ -99,7 +99,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     title: "Video Star",
     description: "Attach 10 videos to entries",
     icon: "video",
-    color: "#2196F3",
+    color: "#91D7FF",
     isEarned: (entries) =>
       entries.filter((e) => e.videoUri).length >= 10,
   },

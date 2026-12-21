@@ -38,10 +38,10 @@ const XPContext = createContext<XPContextType | undefined>(undefined);
 const CONFETTI_COLORS = [
   Colors.dark.primary,
   Colors.dark.accent,
-  "#FF5252",
-  "#7C4DFF",
-  "#00BCD4",
-  "#FF80AB",
+  Colors.dark.error,
+  "#B48CFF",
+  "#91D7FF",
+  "#5CE0B0",
 ];
 
 const LEVEL_PARTICLES = Array.from({ length: 24 }, (_, i) => ({

@@ -143,14 +143,9 @@ export default function RootStackNavigator() {
       <Stack.Screen
         name="PlayerCardModal"
         component={PlayerCardScreen}
-        options={({ navigation }) => ({
+        options={() => ({
           presentation: "modal",
-          headerTitle: "My Player Card",
-          headerLeft: () => (
-            <HeaderButton onPress={() => navigation.goBack()}>
-              <Feather name="x" size={24} color={Colors.dark.text} />
-            </HeaderButton>
-          ),
+          headerShown: false,
         })}
       />
     </Stack.Navigator>

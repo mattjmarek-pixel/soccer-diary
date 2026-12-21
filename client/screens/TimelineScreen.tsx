@@ -110,10 +110,10 @@ function WeeklyBanner({ entries, stats }: { entries: DiaryEntry[]; stats: DiaryS
         <View style={styles.bannerDivider} />
 
         <View style={styles.bannerItem}>
-          <View style={[styles.bannerIconWrap, { backgroundColor: "#FF6B6B20" }]}>
-            <Feather name="clock" size={16} color="#FF6B6B" />
+          <View style={[styles.bannerIconWrap, { backgroundColor: Colors.dark.primary + "20" }]}>
+            <Feather name="clock" size={16} color={Colors.dark.primary} />
           </View>
-          <ThemedText style={[styles.bannerValue, { color: "#FF6B6B" }]}>
+          <ThemedText style={[styles.bannerValue, { color: Colors.dark.primary }]}>
             {formatMinutes(weeklyData.minutes)}
           </ThemedText>
           <ThemedText style={styles.bannerLabel}>Weekly Time</ThemedText>
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
   bannerValue: {
     fontSize: 20,
     fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
+    fontFamily: "Manrope_800ExtraBold",
   },
   bannerLabel: {
     fontSize: 11,
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
   xpLevelName: {
     fontSize: 14,
     fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
+    fontFamily: "Manrope_800ExtraBold",
   },
   xpSubtext: {
     fontSize: 12,

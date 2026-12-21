@@ -36,7 +36,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 17,
     fontWeight: "600",
-    fontFamily: "Montserrat_600SemiBold",
+    fontFamily: "Manrope_600SemiBold",
     color: Colors.dark.text,
   },
 });

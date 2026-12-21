@@ -6,36 +6,50 @@ export { computeEntryXp };
 export const Colors = {
   light: {
     text: "#FFFFFF",
-    textSecondary: "#B0B0B0",
-    buttonText: "#121212",
-    tabIconDefault: "#B0B0B0",
-    tabIconSelected: "#00E676",
-    link: "#00E676",
-    primary: "#00E676",
-    accent: "#FFD600",
-    error: "#FF5252",
-    success: "#00E676",
-    backgroundRoot: "#121212",
-    backgroundDefault: "#1E1E1E",
-    backgroundSecondary: "#2A2A2A",
-    backgroundTertiary: "#353535",
+    textSecondary: "#C7D0FF",
+    muted: "#9FB0FF",
+    buttonText: "#081033",
+    tabIconDefault: "#9FB0FF",
+    tabIconSelected: "#FFC83D",
+    link: "#FFC83D",
+    primary: "#FFC83D",
+    accent: "#FFC83D",
+    error: "#FF8585",
+    success: "#5CE0B0",
+    backgroundRoot: "transparent",
+    backgroundDefault: "rgba(255,255,255,0.06)",
+    backgroundSecondary: "rgba(255,255,255,0.09)",
+    backgroundTertiary: "rgba(255,255,255,0.12)",
+    border: "rgba(255,255,255,0.12)",
+    pitchLine: "rgba(255,255,255,0.14)",
+    goldSoft: "rgba(255,200,61,0.14)",
   },
   dark: {
     text: "#FFFFFF",
-    textSecondary: "#B0B0B0",
-    buttonText: "#121212",
-    tabIconDefault: "#B0B0B0",
-    tabIconSelected: "#00E676",
-    link: "#00E676",
-    primary: "#00E676",
-    accent: "#FFD600",
-    error: "#FF5252",
-    success: "#00E676",
-    backgroundRoot: "#121212",
-    backgroundDefault: "#1E1E1E",
-    backgroundSecondary: "#2A2A2A",
-    backgroundTertiary: "#353535",
+    textSecondary: "#C7D0FF",
+    muted: "#9FB0FF",
+    buttonText: "#081033",
+    tabIconDefault: "#9FB0FF",
+    tabIconSelected: "#FFC83D",
+    link: "#FFC83D",
+    primary: "#FFC83D",
+    accent: "#FFC83D",
+    error: "#FF8585",
+    success: "#5CE0B0",
+    backgroundRoot: "transparent",
+    backgroundDefault: "rgba(255,255,255,0.06)",
+    backgroundSecondary: "rgba(255,255,255,0.09)",
+    backgroundTertiary: "rgba(255,255,255,0.12)",
+    border: "rgba(255,255,255,0.12)",
+    pitchLine: "rgba(255,255,255,0.14)",
+    goldSoft: "rgba(255,200,61,0.14)",
   },
+};
+
+export const Gradients = {
+  screen: ["#081033", "#12206F", "#1A2C9E"],
+  kickoff: ["rgba(255,255,255,0.15)", "rgba(255,255,255,0.04)"],
+  levelCard: ["rgba(255,200,61,0.12)", "rgba(255,255,255,0.04)"],
 };
 
 export const Spacing = {
@@ -53,11 +67,11 @@ export const Spacing = {
 };
 
 export const BorderRadius = {
-  xs: 8,
-  sm: 12,
-  md: 16,
-  lg: 20,
-  xl: 24,
+  xs: 10,
+  sm: 24,
+  md: 24,
+  lg: 24,
+  xl: 26,
   "2xl": 32,
   "3xl": 40,
   full: 9999,
@@ -67,49 +81,52 @@ export const Typography = {
   display: {
     fontSize: 28,
     fontWeight: "700" as const,
-    fontFamily: "Montserrat_700Bold",
+    fontFamily: "Manrope_800ExtraBold",
   },
   heading: {
     fontSize: 20,
     fontWeight: "600" as const,
-    fontFamily: "Montserrat_600SemiBold",
+    fontFamily: "Manrope_600SemiBold",
   },
   h1: {
     fontSize: 32,
     fontWeight: "700" as const,
-    fontFamily: "Montserrat_700Bold",
+    fontFamily: "Manrope_800ExtraBold",
   },
   h2: {
     fontSize: 28,
     fontWeight: "700" as const,
-    fontFamily: "Montserrat_700Bold",
+    fontFamily: "Manrope_800ExtraBold",
   },
   h3: {
     fontSize: 24,
     fontWeight: "600" as const,
-    fontFamily: "Montserrat_600SemiBold",
+    fontFamily: "Manrope_600SemiBold",
   },
   h4: {
     fontSize: 20,
     fontWeight: "600" as const,
-    fontFamily: "Montserrat_600SemiBold",
+    fontFamily: "Manrope_600SemiBold",
   },
   body: {
     fontSize: 16,
     fontWeight: "400" as const,
+    fontFamily: "Manrope_400Regular",
   },
   small: {
     fontSize: 14,
     fontWeight: "400" as const,
+    fontFamily: "Manrope_400Regular",
   },
   button: {
     fontSize: 16,
     fontWeight: "600" as const,
-    fontFamily: "Montserrat_600SemiBold",
+    fontFamily: "Manrope_600SemiBold",
   },
   link: {
     fontSize: 16,
     fontWeight: "400" as const,
+    fontFamily: "Manrope_600SemiBold",
   },
 };
 
@@ -136,11 +153,11 @@ export const Fonts = Platform.select({
 });
 
 export const MoodColors = {
-  1: "#FF5252",
-  2: "#FF9800",
-  3: "#FFD600",
-  4: "#8BC34A",
-  5: "#00E676",
+  1: "#FF8585",
+  2: "#FFAE62",
+  3: "#FFC83D",
+  4: "#8FE0B1",
+  5: "#5CE0B0",
 };
 
 export const SkillCategories = [
@@ -155,21 +172,21 @@ export const SkillCategories = [
 export type SkillCategory = (typeof SkillCategories)[number];
 
 export const SkillColors: Record<SkillCategory, string> = {
-  Dribbling: "#00E676",
-  Shooting: "#FF5252",
-  Passing: "#40C4FF",
-  "First Touch": "#FF9800",
-  Fitness: "#CE93D8",
-  Tactics: "#FFD740",
+  Dribbling: "#FFC83D",
+  Shooting: "#FF8585",
+  Passing: "#91D7FF",
+  "First Touch": "#FFB56B",
+  Fitness: "#BBA3FF",
+  Tactics: "#5CE0B0",
 };
 
 export const LEVELS = [
-  { name: "Rookie", minXp: 0, color: "#B0B0B0" },
-  { name: "Prospect", minXp: 200, color: "#8BC34A" },
-  { name: "Amateur", minXp: 600, color: "#40C4FF" },
-  { name: "Semi-Pro", minXp: 1500, color: "#FF9800" },
-  { name: "Professional", minXp: 3500, color: "#CE93D8" },
-  { name: "Legend", minXp: 7500, color: "#FFD600" },
+  { name: "Rookie", minXp: 0, color: "#C9D4E8" },
+  { name: "Prospect", minXp: 200, color: "#7F91AF" },
+  { name: "Amateur", minXp: 600, color: "#E0B34A" },
+  { name: "Semi-Pro", minXp: 1500, color: "#5CE0B0" },
+  { name: "Professional", minXp: 3500, color: "#B48CFF" },
+  { name: "Legend", minXp: 7500, color: "#FF6A6A" },
 ] as const;
 
 export type LevelName = (typeof LEVELS)[number]["name"];

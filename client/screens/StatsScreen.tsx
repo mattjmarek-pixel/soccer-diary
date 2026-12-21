@@ -16,7 +16,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
 import { CalendarHeatmap } from "@/components/CalendarHeatmap";
-import { Colors, Spacing, BorderRadius, MoodColors, SkillCategories } from "@/constants/theme";
+import { Colors, Spacing, BorderRadius, MoodColors, SkillCategories, SkillColors } from "@/constants/theme";
 import { useDiary } from "@/contexts/DiaryContext";
 import { parseDateKey, toDateKey } from "@/lib/dates";
 
@@ -27,14 +27,7 @@ const PADDING_RIGHT = 10;
 const PADDING_TOP = 10;
 const PADDING_BOTTOM = 30;
 
-const SKILL_COLORS: Record<string, string> = {
-  Dribbling: "#00E676",
-  Shooting: "#FF6B6B",
-  Passing: "#FFD600",
-  "First Touch": "#9C27B0",
-  Fitness: "#FF9800",
-  Tactics: "#2196F3",
-};
+const SKILL_COLORS: Record<string, string> = { ...SkillColors };
 
 const formatMinutes = (minutes: number): string => {
   if (minutes < 60) return `${minutes}m`;
@@ -309,7 +302,7 @@ export default function StatsScreen() {
           icon="zap"
           value={stats.currentStreak}
           label="Streak"
-          color="#FF6B6B"
+          color={Colors.dark.primary}
         />
       </Animated.View>
 

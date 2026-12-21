@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   View,
   StyleSheet,
@@ -6,538 +6,416 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Image,
+  Share,
+  Platform,
 } from "react-native";
+import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 import * as Haptics from "expo-haptics";
 import { Feather } from "@expo/vector-icons";
-import Animated, { FadeIn } from "react-native-reanimated";
+import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Polygon } from "react-native-svg";
+import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
-import {
-  Colors,
-  Spacing,
-  BorderRadius,
-  SkillCategories,
-  SkillColors,
-  SkillCategory,
-} from "@/constants/theme";
+import { Colors, Gradients, SkillCategories, SkillColors, SkillCategory, LEVELS } from "@/constants/theme";
 import { useDiary } from "@/contexts/DiaryContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePremium } from "@/contexts/PremiumContext";
+import { useAchievements } from "@/contexts/AchievementContext";
+import { ACHIEVEMENTS } from "@/constants/achievements";
+import { parseDateKey, toDateKey } from "@/lib/dates";
 
-function SkillBar({
-  category,
-  rating,
-  color,
-  delay,
-}: {
-  category: SkillCategory;
-  rating: number;
-  color: string;
-  delay: number;
-}) {
+const MATERIALS: { colors: [string, string, string, string]; ink: string; tag: string }[] = [
+  { colors: ["#E9EEF7", "#AFC0DA", "#F4F7FC", "#8FA3C4"], ink: "#0B1434", tag: "ROOKIE CARD" },
+  { colors: ["#75839C", "#354563", "#8898B1", "#283650"], ink: "#FFFFFF", tag: "PROSPECT CARD" },
+  { colors: ["#F2D987", "#C08D2F", "#F6E4A5", "#B88023"], ink: "#0B1434", tag: "AMATEUR CARD" },
+  { colors: ["#A3F3D5", "#47C998", "#B4F4DC", "#31AC7D"], ink: "#0B1434", tag: "SEMI-PRO CARD" },
+  { colors: ["#D9C8FF", "#8762D3", "#E7DBFF", "#7446BE"], ink: "#FFFFFF", tag: "PRO CARD" },
+  { colors: ["#FFB4AB", "#D54654", "#FF8A82", "#A92741"], ink: "#FFFFFF", tag: "LEGEND CARD" },
+];
+
+const SKILL_SHORT: Record<SkillCategory, string> = {
+  Dribbling: "DRI",
+  Shooting: "SHO",
+  Passing: "PAS",
+  "First Touch": "CTL",
+  Fitness: "FIT",
+  Tactics: "DEF",
+};
+const BADGE_COLORS = ["#FFC83D", "#5CE0B0", "#91D7FF"];
+
+function getBadgeProgress(
+  id: string,
+  entriesCount: number,
+  totalMinutes: number,
+  streak: number,
+  entries: ReturnType<typeof useDiary>["entries"],
+): [number, number] | null {
+  switch (id) {
+    case "first-entry": return [Math.min(entriesCount, 1), 1];
+    case "week-warrior": return [Math.min(streak, 7), 7];
+    case "dedicated-player": return [Math.min(entriesCount, 25), 25];
+    case "century": return [Math.min(entriesCount, 100), 100];
+    case "marathon-trainer": return [Math.min(totalMinutes, 1000), 1000];
+    case "all-rounder": {
+      const max = Math.max(0, ...entries.map((entry) => new Set(entry.skills.map((skill) => skill.category)).size));
+      return [Math.min(max, SkillCategories.length), SkillCategories.length];
+    }
+    case "mood-master": return [Math.min(entries.filter((entry) => entry.mood === 5).length, 10), 10];
+    case "iron-will": return [Math.min(streak, 30), 30];
+    case "10k-minutes": return [Math.min(totalMinutes, 10000), 10000];
+    case "video-star": return [Math.min(entries.filter((entry) => entry.videoUri).length, 10), 10];
+    default: return null;
+  }
+}
+
+function longestStreak(dateKeys: string[]) {
+  let best = 0;
+  let run = 0;
+  let previous: Date | null = null;
+  for (const key of dateKeys) {
+    const date = parseDateKey(key);
+    const next = previous ? new Date(previous) : null;
+    next?.setDate(next.getDate() + 1);
+    if (next && toDateKey(next) === toDateKey(date)) run += 1;
+    else run = 1;
+    best = Math.max(best, run);
+    previous = date;
+  }
+  return best;
+}
+
+function SkillStat({ category, rating, color, ink }: { category: SkillCategory; rating: number; color: string; ink: string }) {
   return (
-    <Animated.View entering={FadeIn.delay(delay).duration(400)} style={styles.skillRow}>
-      <ThemedText style={styles.skillLabel}>{category.toUpperCase()}</ThemedText>
-      <View style={styles.skillTrack}>
-        <View
-          style={[
-            styles.skillFill,
-            { width: `${rating}%` as `${number}%`, backgroundColor: color },
-          ]}
-        />
+    <View style={styles.skillStat}>
+      <ThemedText style={[styles.skillRating, { color: ink }]}>{rating}</ThemedText>
+      <View style={[styles.skillDot, { backgroundColor: color }]} />
+      <ThemedText style={[styles.skillAbbr, { color: ink }]}>{SKILL_SHORT[category]}</ThemedText>
+    </View>
+  );
+}
+
+function HexBadge({ icon, title, earned, color, progress }: {
+  icon: string;
+  title: string;
+  earned: boolean;
+  color: string;
+  progress: [number, number] | null;
+}) {
+  const stroke = earned ? color : "rgba(255,255,255,0.25)";
+  return (
+    <View style={styles.badgeItem}>
+      <View style={styles.hexWrap}>
+        <Svg width={44} height={48} viewBox="0 0 44 48">
+          <Polygon points="22,1 42,12 42,36 22,47 2,36 2,12" fill={earned ? `${color}35` : "rgba(255,255,255,0.025)"} stroke={stroke} strokeWidth={1.4} />
+        </Svg>
+        <Feather name={earned ? icon as keyof typeof Feather.glyphMap : "lock"} size={16} color={earned ? color : Colors.dark.muted} />
       </View>
-      <ThemedText style={[styles.skillRating, { color }]}>{rating}</ThemedText>
-    </Animated.View>
+      <ThemedText numberOfLines={1} style={[styles.badgeTitle, !earned && styles.lockedBadgeText]}>{title}</ThemedText>
+      {!earned && progress ? (
+        <ThemedText style={styles.badgeProgress}>{progress[0]}/{progress[1]}</ThemedText>
+      ) : null}
+    </View>
   );
 }
 
 export default function PlayerCardScreen() {
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
-  const { entries, stats, getLevelInfo } = useDiary();
+  const navigation = useNavigation<any>();
+  const { entries, stats, totalXp, getLevelInfo, isLoading, isError, refreshEntries } = useDiary();
   const { user } = useAuth();
   const { isPremium } = usePremium();
+  const { earnedIds } = useAchievements();
   const cardRef = useRef<View>(null);
   const [sharing, setSharing] = useState(false);
-
   const levelInfo = getLevelInfo();
-  const totalEntries = entries.length;
+  const navState = navigation.getState?.();
+  const isModal = navState?.routes?.[navState.index]?.name === "PlayerCardModal";
+  const levelIdx = levelInfo.currentIdx;
+  const material = MATERIALS[levelIdx] ?? MATERIALS[0];
+  const cardInk = material.ink;
+  const photoText = Colors.dark.buttonText;
 
-  const skillRatings = SkillCategories.map((cat) => {
-    const count = entries.filter((e) =>
-      e.skills.some((s) => s.category === cat)
-    ).length;
-    const rating =
-      count === 0 || totalEntries === 0
-        ? 0
-        : Math.max(1, Math.round((count / totalEntries) * 99));
-    return { category: cat, rating };
-  })
-    .filter((s) => s.rating > 0)
-    .sort((a, b) => b.rating - a.rating)
-    .slice(0, 3);
+  const skillRatings = useMemo(() => {
+    const counts = Object.fromEntries(SkillCategories.map((category) => [category, 0])) as Record<SkillCategory, number>;
+    entries.forEach((entry) => entry.skills.forEach(({ category }) => { counts[category] += 1; }));
+    return SkillCategories.map((category) => ({
+      category,
+      rating: entries.length ? Math.round((counts[category] / entries.length) * 100) : 0,
+    }));
+  }, [entries]);
+  const overall = skillRatings.length ? Math.round(skillRatings.reduce((sum, skill) => sum + skill.rating, 0) / skillRatings.length) : 0;
+  const bestSession = Math.max(0, ...entries.map((entry) => entry.duration));
+  const uniqueDateKeys = [...new Set(entries.map((entry) => toDateKey(parseDateKey(entry.date))))].sort();
+  const bestStreak = longestStreak(uniqueDateKeys);
+  const levelProgress = levelInfo.next ? levelInfo.xpInLevel / (levelInfo.xpForNext || 1) : 1;
+  const xpToNextCard = levelInfo.next ? Math.max(0, levelInfo.next.minXp - totalXp) : 0;
+  const playerName = user?.name?.trim() || "Player";
+  const nameParts = playerName.split(/\s+/);
+  const cardName = `${nameParts[0]}${nameParts.length > 1 ? ` ${nameParts[nameParts.length - 1].charAt(0)}.` : ""}`.toUpperCase();
+  const position = (user?.position || "Player").toUpperCase();
+  const positionAbbr = position.includes("MID") ? "MID" : position.includes("FOR") || position.includes("STR") ? "FWD" : position.includes("DEF") ? "DEF" : position.includes("GOAL") ? "GK" : position.slice(0, 3);
+  const earnedCount = ACHIEVEMENTS.filter((achievement) => earnedIds.has(achievement.id)).length;
+  const bests = [
+    { value: `${bestSession}'`, label: "LONGEST SESSION" },
+    { value: `${bestStreak}`, label: "BEST STREAK" },
+    { value: `${entries.length}`, label: "SESSIONS" },
+  ];
 
   const handleShare = async () => {
-    const canShare = await Sharing.isAvailableAsync();
-    if (!canShare) {
-      Alert.alert("Sharing not available", "Your device does not support sharing.");
-      return;
-    }
     try {
       setSharing(true);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      const uri = await captureRef(cardRef, { format: "png", quality: 1 });
-      await Sharing.shareAsync(uri, {
-        mimeType: "image/png",
-        dialogTitle: "Share Player Card",
-        UTI: "public.png",
-      });
-    } catch {
-      // user dismissed share sheet — ignore
+      if (await Sharing.isAvailableAsync()) {
+        const uri = await captureRef(cardRef, { format: "png", quality: 1 });
+        await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Share your player card", UTI: "public.png" });
+      } else {
+        await Share.share({ message: `${cardName} · ${overall} OVR · ${levelInfo.current.name} · Soccer Diary` });
+      }
+    } catch (error) {
+      Alert.alert("Unable to share", "Your player card could not be shared right now.");
     } finally {
       setSharing(false);
     }
   };
 
-  const playerName = user?.name || "Player";
-  const position = user?.position || null;
-  const team = user?.team || null;
-  const levelColor = levelInfo.current.color;
-  const xpProgressPct = Math.round(levelInfo.progress * 100);
+  if (isLoading) {
+    return (
+      <View style={styles.screen}>
+        <LinearGradient colors={Gradients.screen} locations={[0, 0.52, 1]} style={StyleSheet.absoluteFill} />
+          <View style={[styles.content, { paddingTop: Platform.OS === "web" ? 67 : insets.top + 18 }]}>
+          <View style={styles.skeletonTitle} />
+          <View style={styles.skeletonTrack} />
+          <View style={styles.skeletonCard} />
+          <View style={styles.skeletonAction} />
+        </View>
+      </View>
+    );
+  }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[
-        styles.content,
-        {
-          paddingTop: headerHeight + Spacing.xl,
-          paddingBottom: insets.bottom + Spacing["4xl"],
-        },
-      ]}
-      showsVerticalScrollIndicator={false}
-    >
-      <View ref={cardRef} collapsable={false}>
-        <View style={[styles.card, { backgroundColor: "#16213E" }]}>
-          {/* Coloured accent bar at top */}
-          <View style={[styles.accentBar, { backgroundColor: levelColor }]} />
-
-          {/* Name row + PRO badge */}
-          <View style={styles.nameRow}>
-            <View style={styles.nameBlock}>
-              <ThemedText style={styles.playerName} numberOfLines={1}>
-                {playerName}
-              </ThemedText>
-              {position ? (
-                <ThemedText style={[styles.positionText, { color: levelColor }]}>
-                  {position.toUpperCase()}
-                </ThemedText>
-              ) : null}
-              {team ? (
-                <ThemedText style={styles.teamText} numberOfLines={1}>
-                  {team}
-                </ThemedText>
-              ) : null}
+    <View style={styles.screen}>
+      <LinearGradient colors={Gradients.screen} locations={[0, 0.52, 1]} style={StyleSheet.absoluteFill} />
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: Platform.OS === "web" ? 67 : insets.top + 12,
+            paddingBottom: Math.max(insets.bottom, Platform.OS === "web" ? 34 : 12) + 100,
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View entering={FadeInDown.duration(350)} style={styles.titleRow}>
+          <View>
+            <ThemedText style={styles.pageTitle}>Your card</ThemedText>
+            <ThemedText style={styles.pageEyebrow}>A record of your work</ThemedText>
+          </View>
+          <View style={styles.titleActions}>
+            <View style={styles.levelCountPill}>
+              <ThemedText style={styles.levelCountText}>Level {levelIdx + 1} of 6</ThemedText>
             </View>
-            {isPremium ? (
-              <View style={styles.proBadge}>
-                <Feather name="star" size={9} color={Colors.dark.accent} />
-                <ThemedText style={styles.proBadgeText}>PRO</ThemedText>
-              </View>
+            {isModal ? (
+              <Pressable onPress={() => navigation.goBack()} style={styles.closeButton} testID="player-card-close">
+                <Feather name="x" size={18} color={Colors.dark.textSecondary} />
+              </Pressable>
             ) : null}
           </View>
+        </Animated.View>
 
-          {/* Circular level ring */}
-          <View style={styles.levelSection}>
-            <View
-              style={[
-                styles.levelRing,
-                { borderColor: levelColor + "99" },
-              ]}
-            >
-              <View
-                style={[
-                  styles.levelRingInner,
-                  { backgroundColor: levelColor + "20" },
-                ]}
-              >
-                <ThemedText style={[styles.levelRingName, { color: levelColor }]}>
-                  {levelInfo.current.name.toUpperCase()}
-                </ThemedText>
-                <ThemedText style={[styles.levelRingXp, { color: levelColor + "BB" }]}>
-                  {levelInfo.totalXp.toLocaleString()} XP
-                </ThemedText>
+        <View style={styles.levelTrack}>
+          {LEVELS.map((level, index) => {
+            const fill = index < levelIdx ? 1 : index === levelIdx ? levelProgress : 0;
+            return (
+              <View key={level.name} style={styles.trackSegment}>
+                <View style={styles.trackBg}>
+                  <View style={[styles.trackFill, { width: `${fill * 100}%`, backgroundColor: index <= levelIdx ? level.color : "rgba(255,255,255,0.12)" }]} />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+        <View style={styles.trackCaption}>
+          <ThemedText style={styles.trackEndpoint}>ROOKIE</ThemedText>
+          <ThemedText style={styles.trackMiddle}>{levelInfo.next ? `${xpToNextCard.toLocaleString()} XP to your next card` : "All cards collected"}</ThemedText>
+          <ThemedText style={styles.trackEndpoint}>LEGEND</ThemedText>
+        </View>
+        {isError ? (
+          <Pressable onPress={refreshEntries} style={styles.errorNote} testID="player-card-retry">
+            <Feather name="refresh-cw" size={13} color={Colors.dark.primary} />
+            <ThemedText style={styles.errorText}>Player data unavailable · tap to retry</ThemedText>
+          </Pressable>
+        ) : null}
+
+        <Animated.View entering={FadeInDown.delay(80).duration(420)} style={styles.cardOuter}>
+          <View ref={cardRef} collapsable={false} style={styles.playerCard}>
+                <LinearGradient colors={material.colors} locations={[0, 0.34, 0.61, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+            <View style={[styles.cardShineOne, { opacity: 0.42 + levelIdx * 0.1 }]} />
+            <View style={[styles.cardShineTwo, { opacity: 0.36 + levelIdx * 0.11 }]} />
+            <View style={[styles.cardShineThree, { opacity: 0.32 + levelIdx * 0.1 }]} />
+            <View style={styles.cardTop}>
+              <View>
+                <ThemedText style={[styles.cardOverall, { color: cardInk }]}>{overall}</ThemedText>
+                <ThemedText style={[styles.cardPosition, { color: cardInk }]}>{positionAbbr}</ThemedText>
+              </View>
+              <View style={styles.cardTag}>
+                <ThemedText style={[styles.cardTagText, { color: cardInk }]}>{material.tag}</ThemedText>
+                {isPremium ? <ThemedText style={[styles.cardPro, { color: cardInk, borderColor: `${cardInk}70` }]}>PRO</ThemedText> : null}
               </View>
             </View>
-
-            {/* XP progress bar */}
-            <View style={styles.xpBarTrack}>
-              <View
-                style={[
-                  styles.xpBarFill,
-                  {
-                    width: `${xpProgressPct}%` as `${number}%`,
-                    backgroundColor: levelColor,
-                  },
-                ]}
-              />
-            </View>
-            {levelInfo.next ? (
-              <ThemedText style={styles.xpNextLabel}>
-                {levelInfo.xpInLevel} / {levelInfo.xpForNext} XP to {levelInfo.next.name}
-              </ThemedText>
-            ) : (
-              <ThemedText style={styles.xpNextLabel}>Max level reached</ThemedText>
-            )}
-          </View>
-
-          <View style={styles.divider} />
-
-          {/* Top skills — always render 3 rows */}
-          <View style={styles.skillsBlock}>
-            <ThemedText style={styles.skillsHeading}>TOP SKILLS</ThemedText>
-            {[0, 1, 2].map((i) => {
-              const skill = skillRatings[i];
-              return skill ? (
-                <SkillBar
-                  key={skill.category}
-                  category={skill.category}
-                  rating={skill.rating}
-                  color={SkillColors[skill.category]}
-                  delay={i * 80}
-                />
+            <View style={styles.photoSlot}>
+              {user?.avatarUrl ? (
+                <Image source={{ uri: user.avatarUrl }} style={styles.playerPhoto} />
               ) : (
-                <View key={`placeholder-${i}`} style={styles.skillRow}>
-                  <ThemedText style={[styles.skillLabel, styles.skillLabelDim]}>
-                    UNLOCK
-                  </ThemedText>
-                  <View style={styles.skillTrack}>
-                    <View style={[styles.skillFill, { width: "0%", backgroundColor: Colors.dark.textSecondary }]} />
-                  </View>
-                  <ThemedText style={[styles.skillRating, { color: Colors.dark.textSecondary }]}>
-                    —
-                  </ThemedText>
+                <View style={styles.photoPlaceholder}>
+                  <Feather name="user" size={39} color={`${photoText}88`} />
+                  <View style={styles.photoLine} />
                 </View>
+              )}
+            </View>
+            <View style={styles.cardNameLine}>
+              <ThemedText numberOfLines={1} style={[styles.cardName, { color: cardInk }]}>{cardName}</ThemedText>
+              <ThemedText style={[styles.cardLevel, { color: cardInk }]}>{levelInfo.current.name.toUpperCase()}</ThemedText>
+            </View>
+            <View style={styles.cardStats}>
+              {skillRatings.map(({ category, rating }) => (
+                <SkillStat key={category} category={category} rating={rating} color={SkillColors[category]} ink={cardInk} />
+              ))}
+            </View>
+            <View style={styles.cardWordmark}>
+              <Feather name="activity" size={11} color={cardInk} />
+              <ThemedText style={[styles.wordmarkText, { color: cardInk }]}>SOCCER DIARY</ThemedText>
+              <ThemedText style={[styles.serialText, { color: cardInk }]}>SD · {String(entries.length).padStart(3, "0")}</ThemedText>
+            </View>
+          </View>
+        </Animated.View>
+
+        <Pressable onPress={handleShare} disabled={sharing} style={({ pressed }) => [styles.shareButton, pressed && styles.sharePressed]} testID="button-share-player-card">
+          {sharing ? <ActivityIndicator color={Colors.dark.buttonText} /> : (
+            <>
+              <Feather name="share-2" size={17} color={Colors.dark.buttonText} />
+              <ThemedText style={styles.shareText}>Share player card</ThemedText>
+            </>
+          )}
+        </Pressable>
+
+        <Animated.View entering={FadeInDown.delay(160).duration(420)}>
+          <ThemedText style={styles.sectionLabel}>Personal bests</ThemedText>
+          <View style={styles.bestsRow}>
+            {bests.map((best) => (
+              <View key={best.label} style={styles.bestTile}>
+                <ThemedText style={styles.bestValue}>{best.value}</ThemedText>
+                <ThemedText style={styles.bestLabel}>{best.label}</ThemedText>
+              </View>
+            ))}
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(220).duration(420)} style={styles.badgesSection}>
+          <View style={styles.badgesHeader}>
+            <ThemedText style={styles.sectionLabel}>Badges · {earnedCount} of {ACHIEVEMENTS.length}</ThemedText>
+            <Pressable
+              onPress={() => {
+                if (isModal) navigation.navigate("Main", { screen: "AchievementsTab" });
+                else navigation.navigate("AchievementsTab");
+              }}
+              style={styles.badgeNavButton}
+              testID="player-card-see-badges"
+            >
+              <Feather name="arrow-up-right" size={16} color={Colors.dark.primary} />
+            </Pressable>
+          </View>
+          <View style={styles.badgesGrid}>
+            {ACHIEVEMENTS.map((achievement, index) => {
+              const earned = earnedIds.has(achievement.id);
+              const progress = getBadgeProgress(achievement.id, entries.length, stats.totalMinutes, stats.currentStreak, entries);
+              const badgeColor = BADGE_COLORS[index % BADGE_COLORS.length];
+              return (
+                <HexBadge
+                  key={achievement.id}
+                  icon={achievement.icon}
+                  title={achievement.title}
+                  earned={earned}
+                  color={badgeColor}
+                  progress={progress}
+                />
               );
             })}
           </View>
-
-          <View style={styles.divider} />
-
-          {/* Footer stats */}
-          <View style={styles.statsRow}>
-            <View style={styles.statItem}>
-              <ThemedText style={[styles.statValue, { color: Colors.dark.primary }]}>
-                {stats.currentStreak}
-              </ThemedText>
-              <ThemedText style={styles.statLabel}>Streak</ThemedText>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <ThemedText style={[styles.statValue, { color: levelColor }]}>
-                {totalEntries}
-              </ThemedText>
-              <ThemedText style={styles.statLabel}>Sessions</ThemedText>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <ThemedText style={[styles.statValue, { color: Colors.dark.accent }]}>
-                {stats.totalMinutes}
-              </ThemedText>
-              <ThemedText style={styles.statLabel}>Minutes</ThemedText>
-            </View>
-          </View>
-
-          {/* Wordmark */}
-          <View style={styles.wordmarkRow}>
-            <Feather name="target" size={10} color={Colors.dark.primary} />
-            <ThemedText style={styles.wordmark}>Soccer Diary</ThemedText>
-          </View>
-        </View>
-      </View>
-
-      <Animated.View entering={FadeIn.delay(200).duration(400)} style={styles.shareWrap}>
-        <Pressable
-          onPress={handleShare}
-          style={({ pressed }) => [styles.shareButton, pressed && styles.shareButtonPressed]}
-          testID="button-share-player-card"
-          disabled={sharing}
-        >
-          {sharing ? (
-            <ActivityIndicator size="small" color={Colors.dark.buttonText} />
-          ) : (
-            <View style={styles.shareButtonInner}>
-              <Feather name="share-2" size={18} color={Colors.dark.buttonText} />
-              <ThemedText style={styles.shareLabel}>Share Card</ThemedText>
-            </View>
-          )}
-        </Pressable>
-      </Animated.View>
-
-      <ThemedText style={styles.hint}>
-        Your card updates as you log more training sessions
-      </ThemedText>
-    </ScrollView>
+        </Animated.View>
+      </ScrollView>
+    </View>
   );
 }
 
-const CARD_PADDING = Spacing["2xl"];
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.dark.backgroundRoot,
-  },
-  content: {
-    paddingHorizontal: Spacing.lg,
-    alignItems: "center",
-  },
-  card: {
-    width: "100%",
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    borderColor: "#FFFFFF12",
-    overflow: "hidden",
-  },
-  accentBar: {
-    height: 5,
-    width: "100%",
-  },
-  nameRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    padding: CARD_PADDING,
-    paddingBottom: Spacing.lg,
-  },
-  nameBlock: {
-    flex: 1,
-    marginRight: Spacing.md,
-  },
-  playerName: {
-    fontSize: 26,
-    fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
-    color: Colors.dark.text,
-    letterSpacing: -0.5,
-    marginBottom: 4,
-  },
-  positionText: {
-    fontSize: 11,
-    fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
-    letterSpacing: 1.5,
-    marginBottom: 3,
-  },
-  teamText: {
-    fontSize: 12,
-    color: Colors.dark.textSecondary,
-  },
-  proBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 5,
-    borderRadius: BorderRadius.full,
-    backgroundColor: Colors.dark.accent + "22",
-    borderWidth: 1,
-    borderColor: Colors.dark.accent + "66",
-  },
-  proBadgeText: {
-    fontSize: 9,
-    fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
-    color: Colors.dark.accent,
-    letterSpacing: 1.5,
-  },
-  levelSection: {
-    alignItems: "center",
-    paddingHorizontal: CARD_PADDING,
-    paddingBottom: CARD_PADDING,
-  },
-  levelRing: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: Spacing.lg,
-  },
-  levelRingInner: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  levelRingName: {
-    fontSize: 11,
-    fontWeight: "800",
-    fontFamily: "Montserrat_700Bold",
-    letterSpacing: 1.5,
-    textAlign: "center",
-  },
-  levelRingXp: {
-    fontSize: 10,
-    fontWeight: "600",
-    marginTop: 4,
-  },
-  xpBarTrack: {
-    width: "100%",
-    height: 5,
-    backgroundColor: "#FFFFFF14",
-    borderRadius: 2.5,
-    overflow: "hidden",
-    marginBottom: 6,
-  },
-  xpBarFill: {
-    height: "100%",
-    borderRadius: 2.5,
-  },
-  xpNextLabel: {
-    fontSize: 10,
-    color: Colors.dark.textSecondary,
-    letterSpacing: 0.3,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: "#FFFFFF12",
-    marginHorizontal: CARD_PADDING,
-    marginBottom: CARD_PADDING,
-  },
-  skillsBlock: {
-    paddingHorizontal: CARD_PADDING,
-    paddingBottom: CARD_PADDING,
-    gap: Spacing.sm,
-  },
-  skillsHeading: {
-    fontSize: 10,
-    fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
-    color: Colors.dark.textSecondary,
-    letterSpacing: 2,
-    marginBottom: Spacing.xs,
-  },
-  skillRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  skillLabelDim: {
-    opacity: 0.3,
-  },
-  skillLabel: {
-    width: 72,
-    fontSize: 9,
-    fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
-    color: Colors.dark.textSecondary,
-    letterSpacing: 0.5,
-  },
-  skillTrack: {
-    flex: 1,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.dark.backgroundSecondary,
-    overflow: "hidden",
-  },
-  skillFill: {
-    height: 6,
-    borderRadius: 3,
-  },
-  skillRating: {
-    width: 26,
-    textAlign: "right",
-    fontSize: 12,
-    fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
-  },
-  noSkillsText: {
-    fontSize: 11,
-    color: Colors.dark.textSecondary,
-    fontStyle: "italic",
-  },
-  statsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    paddingHorizontal: CARD_PADDING,
-    paddingBottom: CARD_PADDING,
-  },
-  statItem: {
-    alignItems: "center",
-    flex: 1,
-  },
-  statValue: {
-    fontSize: 20,
-    fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
-  },
-  statLabel: {
-    fontSize: 10,
-    color: Colors.dark.textSecondary,
-    marginTop: 2,
-    letterSpacing: 0.5,
-  },
-  statDivider: {
-    width: 1,
-    height: 32,
-    backgroundColor: "#FFFFFF12",
-  },
-  wordmarkRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: "#FFFFFF10",
-    paddingVertical: Spacing.md,
-    marginHorizontal: CARD_PADDING,
-  },
-  wordmark: {
-    fontSize: 10,
-    color: Colors.dark.primary,
-    fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
-    letterSpacing: 2,
-    textTransform: "uppercase",
-  },
-  shareWrap: {
-    width: "100%",
-    marginTop: Spacing["2xl"],
-  },
-  shareButton: {
-    backgroundColor: Colors.dark.primary,
-    borderRadius: BorderRadius.sm,
-    height: 52,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  shareButtonPressed: {
-    opacity: 0.85,
-  },
-  shareButtonInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  shareLabel: {
-    fontSize: 15,
-    fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
-    color: Colors.dark.buttonText,
-  },
-  hint: {
-    fontSize: 12,
-    color: Colors.dark.textSecondary,
-    textAlign: "center",
-    marginTop: Spacing.lg,
-    lineHeight: 18,
-  },
+  screen: { flex: 1, backgroundColor: Colors.dark.backgroundRoot },
+  content: { paddingHorizontal: 20 },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 17 },
+  titleActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  closeButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, borderColor: Colors.dark.border, borderWidth: 1, backgroundColor: "rgba(255,255,255,0.055)" },
+  pageTitle: { color: Colors.dark.text, fontSize: 28, lineHeight: 34, fontFamily: "Manrope_800ExtraBold", letterSpacing: -0.7 },
+  pageEyebrow: { color: Colors.dark.muted, fontSize: 11, fontFamily: "Manrope_600SemiBold", marginTop: 2 },
+  levelCountPill: { paddingHorizontal: 11, height: 32, borderRadius: 18, borderWidth: 1, borderColor: Colors.dark.border, backgroundColor: "rgba(255,255,255,0.055)", justifyContent: "center" },
+  levelCountText: { color: Colors.dark.textSecondary, fontSize: 10, fontFamily: "Manrope_700Bold" },
+  levelTrack: { flexDirection: "row", gap: 5 },
+  trackSegment: { flex: 1 },
+  trackBg: { height: 5, backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 4, overflow: "hidden" },
+  trackFill: { height: "100%", borderRadius: 4 },
+  trackCaption: { marginTop: 7, marginBottom: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  trackEndpoint: { color: Colors.dark.muted, fontSize: 8, letterSpacing: 1, fontFamily: "Manrope_700Bold" },
+  trackMiddle: { color: Colors.dark.textSecondary, fontSize: 9, fontFamily: "Manrope_600SemiBold" },
+  cardOuter: { alignItems: "center" },
+  playerCard: { width: 250, height: 330, borderRadius: 22, padding: 15, overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,255,255,0.38)", shadowColor: "#000000", shadowOpacity: 0.45, shadowRadius: 22, shadowOffset: { width: 0, height: 15 }, elevation: 12 },
+  cardShineOne: { position: "absolute", width: 370, height: 30, left: -87, top: 65, backgroundColor: "rgba(255,255,255,0.18)", transform: [{ rotate: "-39deg" }] },
+  cardShineTwo: { position: "absolute", width: 330, height: 10, left: 25, top: 160, backgroundColor: "rgba(255,255,255,0.14)", transform: [{ rotate: "-39deg" }] },
+  cardShineThree: { position: "absolute", width: 310, height: 7, left: -80, top: 245, backgroundColor: "rgba(255,255,255,0.12)", transform: [{ rotate: "-39deg" }] },
+  cardTop: { flexDirection: "row", justifyContent: "space-between", zIndex: 2, height: 70 },
+  cardOverall: { fontSize: 56, lineHeight: 55, fontFamily: "Manrope_800ExtraBold", letterSpacing: -3 },
+  cardPosition: { fontSize: 11, fontFamily: "Manrope_800ExtraBold", letterSpacing: 1.5, marginTop: 1 },
+  cardTag: { alignItems: "flex-end", paddingTop: 4 },
+  cardTagText: { color: "#0B1434", fontSize: 7, letterSpacing: 1.1, fontFamily: "Manrope_800ExtraBold" },
+  cardPro: { color: "#0B1434", fontSize: 8, fontFamily: "Manrope_800ExtraBold", marginTop: 5, borderWidth: 1, borderColor: "rgba(11,20,52,0.45)", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 9 },
+  photoSlot: { height: 117, marginTop: 2, alignItems: "center", justifyContent: "center", zIndex: 1 },
+  playerPhoto: { width: 96, height: 104, borderRadius: 13, borderWidth: 2, borderColor: "rgba(255,255,255,0.65)" },
+  photoPlaceholder: { width: 96, height: 104, borderRadius: 13, backgroundColor: "rgba(11,20,52,0.12)", borderWidth: 1, borderColor: "rgba(11,20,52,0.2)", alignItems: "center", justifyContent: "center" },
+  photoLine: { position: "absolute", height: 1, width: 75, bottom: 12, backgroundColor: "rgba(11,20,52,0.2)" },
+  cardNameLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4, zIndex: 1 },
+  cardName: { fontSize: 14, fontFamily: "Manrope_800ExtraBold", letterSpacing: 0.6, flex: 1 },
+  cardLevel: { fontSize: 8, fontFamily: "Manrope_800ExtraBold", letterSpacing: 0.8, marginLeft: 6 },
+  cardStats: { flexDirection: "row", flexWrap: "wrap", marginTop: 10, zIndex: 1 },
+  skillStat: { width: "33.333%", height: 33, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
+  skillRating: { fontSize: 15, fontFamily: "Manrope_800ExtraBold", minWidth: 19, textAlign: "right" },
+  skillDot: { width: 4, height: 4, borderRadius: 2 },
+  skillAbbr: { fontSize: 8, fontFamily: "Manrope_800ExtraBold", letterSpacing: 0.6 },
+  cardWordmark: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: "auto", zIndex: 1 },
+  wordmarkText: { fontSize: 7, letterSpacing: 1.2, fontFamily: "Manrope_800ExtraBold", flex: 1 },
+  serialText: { fontSize: 7, fontFamily: "Manrope_700Bold" },
+  shareButton: { height: 48, borderRadius: 24, marginTop: 16, marginBottom: 24, backgroundColor: Colors.dark.primary, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 9 },
+  sharePressed: { opacity: 0.82 },
+  shareText: { color: Colors.dark.buttonText, fontSize: 13, fontFamily: "Manrope_800ExtraBold" },
+  sectionLabel: { color: Colors.dark.muted, fontSize: 12, letterSpacing: 1.5, textTransform: "uppercase", fontFamily: "Manrope_700Bold" },
+  bestsRow: { flexDirection: "row", gap: 9, marginTop: 11, marginBottom: 24 },
+  bestTile: { flex: 1, minHeight: 75, borderRadius: 17, paddingHorizontal: 10, paddingVertical: 12, backgroundColor: Colors.dark.backgroundDefault, borderWidth: 1, borderColor: Colors.dark.border, justifyContent: "center" },
+  bestValue: { color: Colors.dark.text, fontSize: 24, fontFamily: "Manrope_300Light", letterSpacing: -1 },
+  bestLabel: { color: Colors.dark.muted, fontSize: 7, fontFamily: "Manrope_700Bold", letterSpacing: 0.7, marginTop: 3 },
+  badgesSection: { marginBottom: 6 },
+  badgesHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
+  badgeNavButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  badgesGrid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -3 },
+  badgeItem: { width: "20%", minHeight: 78, paddingHorizontal: 2, alignItems: "center", marginBottom: 8 },
+  hexWrap: { width: 44, height: 48, alignItems: "center", justifyContent: "center" },
+  badgeTitle: { width: "100%", textAlign: "center", color: Colors.dark.textSecondary, fontSize: 7, fontFamily: "Manrope_700Bold", marginTop: 3 },
+  lockedBadgeText: { color: Colors.dark.muted },
+  badgeProgress: { color: Colors.dark.muted, fontSize: 7, fontFamily: "Manrope_600SemiBold", marginTop: 1 },
+  skeletonTitle: { height: 42, width: "70%", borderRadius: 14, backgroundColor: "rgba(255,255,255,0.08)", marginBottom: 18 },
+  skeletonTrack: { height: 6, width: "100%", borderRadius: 4, backgroundColor: "rgba(255,255,255,0.08)", marginBottom: 28 },
+  skeletonCard: { height: 330, width: 250, alignSelf: "center", borderRadius: 22, backgroundColor: "rgba(255,255,255,0.09)" },
+  skeletonAction: { height: 48, borderRadius: 24, backgroundColor: "rgba(255,255,255,0.08)", marginTop: 18 },
+  errorNote: { height: 34, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
+  errorText: { color: Colors.dark.muted, fontSize: 10, fontFamily: "Manrope_600SemiBold" },
 });

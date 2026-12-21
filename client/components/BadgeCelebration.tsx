@@ -30,12 +30,12 @@ const PARTICLE_COUNT = 20;
 const PARTICLE_COLORS = [
   Colors.dark.primary,
   Colors.dark.accent,
-  "#FF6B6B",
-  "#9C27B0",
-  "#2196F3",
-  "#FF9800",
-  "#E040FB",
-  "#00BCD4",
+  Colors.dark.error,
+  "#B48CFF",
+  "#91D7FF",
+  "#FFB56B",
+  "#D9C8FF",
+  "#5CE0B0",
 ];
 
 interface ParticleConfig {

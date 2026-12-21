@@ -45,11 +45,11 @@ const DURATION_PRESETS = [15, 30, 45, 60, 90];
 const CONFETTI_COLORS = [
   Colors.dark.primary,
   Colors.dark.accent,
-  "#FF5252",
-  "#7C4DFF",
-  "#00BCD4",
-  "#FF80AB",
-  "#FF9800",
+  Colors.dark.error,
+  "#B48CFF",
+  "#91D7FF",
+  "#5CE0B0",
+  Colors.dark.primary,
 ];
 
 const PARTICLES_DATA = Array.from({ length: 28 }, (_, i) => ({
@@ -425,7 +425,7 @@ function MediaStep({
           </Pressable>
           <Pressable onPress={onRecordVideo} style={stepStyles.mediaBtn}>
             <View style={stepStyles.mediaBtnIcon}>
-              <Feather name="video" size={26} color="#FF9800" />
+              <Feather name="video" size={26} color={Colors.dark.primary} />
             </View>
             <ThemedText type="small" style={stepStyles.mediaBtnLabel}>
               Record Video
@@ -925,7 +925,7 @@ const stepStyles = StyleSheet.create({
     fontWeight: "700",
     color: Colors.dark.text,
     lineHeight: 64,
-    fontFamily: "Montserrat_700Bold",
+    fontFamily: "Manrope_800ExtraBold",
   },
   durationUnit: {
     color: Colors.dark.textSecondary,
@@ -1104,7 +1104,7 @@ const wizardStyles = StyleSheet.create({
   xpFlashText: {
     fontSize: 20,
     fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
+    fontFamily: "Manrope_800ExtraBold",
     color: Colors.dark.primary,
   },
 });

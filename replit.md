@@ -4,7 +4,7 @@
 
 ## Overview
 
-Soccer Diary is a habit-forming training journal mobile app for soccer players. Players log training sessions with mood, duration, skills worked on, notes and an optional photo/video. The app has a timeline feed, stats and charts, XP and player levels, achievement badges, a shareable Player Card, a Social tab, and AI coaching insights for Pro users.
+Soccer Diary is a habit-forming training journal mobile app for soccer players. Players log training sessions with mood, duration, skills worked on, notes and an optional photo/video. The app has a Home dashboard, session timeline, stats and charts, XP and player levels, achievement badges, a shareable Player Card, Social, and AI coaching insights for Pro users.
 
 The project is a **React Native (Expo)** app with an **Express.js** backend and a **PostgreSQL** database (Drizzle ORM). User accounts, diary entries and Pro status are stored on the server. A few things are still stored only on the phone (see "Still stored on the phone" below).
 
@@ -21,14 +21,14 @@ Preferred communication style: Simple, everyday language.
 - **Path aliases**: `@/` maps to `./client/`, `@shared/` maps to `./shared/`
 - **Navigation**: React Navigation v7
   - **Root stack** (`client/navigation/RootStackNavigator.tsx`): Onboarding → Auth → Main (tabs), plus modal screens: NewEntry, DiaryDetail, EditProfile, Insights, Templates, Upgrade, PlayerCardModal
-  - **Bottom tabs** (`client/navigation/MainTabNavigator.tsx`): Timeline, Stats, Social, Achievements, Profile, plus a floating "+" button for a new entry
+  - **Bottom tabs** (`client/navigation/MainTabNavigator.tsx`): Home, Timeline, Stats, Card, Profile, plus a floating "+" button for a new entry. Social and Achievements remain reachable from Profile.
   - **NewEntry**: 5-step wizard (Mood → Duration → Skills → Notes → Media) with progress bar and confetti on save; single-form layout when editing
 - **State**: React Context (AuthContext, DiaryContext, PremiumContext, XPContext, AchievementContext) on top of **TanStack Query** for server data. No Redux/Zustand.
 - **API calls**: `client/lib/query-client.ts` (`apiRequest`, `getQueryFn`). It reads the server URL from `EXPO_PUBLIC_DOMAIN` and adds the `Authorization: Bearer <token>` header automatically.
 - **Auth token storage**: `client/services/tokenStorage.ts` — Expo SecureStore on iOS/Android, AsyncStorage on web only.
-- **Styling**: `client/constants/theme.ts`, dark mode only, electric green `#00E676` accent, dark charcoal backgrounds, Montserrat font. See `design_guidelines.md`.
+- **Styling**: `client/constants/theme.ts`, dark “Night match” gradient, gold `#FFC83D` accent, glass cards, Manrope font. See `design_guidelines.md`.
 - **Animations**: React Native Reanimated
-- **Key libraries**: expo-haptics, expo-image-picker, expo-video, expo-sharing, react-native-view-shot, react-native-svg (charts), expo-blur, react-native-keyboard-controller, expo-apple-authentication, expo-auth-session
+- **Key libraries**: expo-haptics, expo-image-picker, expo-video, expo-sharing, react-native-view-shot, react-native-svg (charts), expo-blur, expo-linear-gradient, @expo-google-fonts/manrope, react-native-keyboard-controller, expo-apple-authentication, expo-auth-session
 
 ### Backend (Express.js)
 
@@ -91,7 +91,7 @@ These reset if the user reinstalls or switches phones:
 
 - Picked or recorded with expo-image-picker. **Files are not uploaded.** The entry saves the phone's local file path in `video_url`, so media only shows on the phone that created it.
 
-### Social tab
+### Social feature
 
 - `client/screens/SocialScreen.tsx`. The Global/National/age-group leaderboards currently use a **hard-coded list of made-up players** (`GLOBAL_PLAYERS`). There is no real leaderboard data from the server yet. Friends are stored locally on the phone.
 

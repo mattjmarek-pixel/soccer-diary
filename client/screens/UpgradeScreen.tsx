@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   errorText: {
-    color: "#FF5252",
+    color: Colors.dark.error,
     marginBottom: Spacing.md,
     textAlign: "center",
   },

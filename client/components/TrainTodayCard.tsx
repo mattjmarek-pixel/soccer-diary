@@ -16,8 +16,8 @@ import { Feather } from "@expo/vector-icons";
 import { ThemedText } from "@/components/ThemedText";
 import { Colors, Spacing, BorderRadius } from "@/constants/theme";
 
-const AMBER = "#FF9500";
-const GREEN = Colors.dark.primary;
+const AMBER = Colors.dark.primary;
+const GREEN = Colors.dark.success;
 const ICON_SIZE = 44;
 
 type TrainTodayProps = {
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 14,
     fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
+    fontFamily: "Manrope_800ExtraBold",
   },
   subtitle: {
     fontSize: 12,
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
   ctaText: {
     fontSize: 13,
     fontWeight: "700",
-    fontFamily: "Montserrat_700Bold",
+    fontFamily: "Manrope_800ExtraBold",
     color: Colors.dark.buttonText,
   },
   doneBadge: {

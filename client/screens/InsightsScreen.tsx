@@ -186,8 +186,8 @@ export default function InsightsScreen() {
 
           <Card elevation={2} style={styles.insightCard}>
             <View style={styles.insightHeader}>
-              <View style={[styles.insightIcon, { backgroundColor: "#9C27B0" + "20" }]}>
-                <Feather name="target" size={20} color="#9C27B0" />
+              <View style={[styles.insightIcon, { backgroundColor: Colors.dark.success + "20" }]}>
+                <Feather name="target" size={20} color={Colors.dark.success} />
               </View>
               <ThemedText type="heading">Skill Focus</ThemedText>
             </View>
@@ -199,8 +199,8 @@ export default function InsightsScreen() {
           {insights.insights.length > 0 ? (
             <Card elevation={2} style={styles.insightCard}>
               <View style={styles.insightHeader}>
-                <View style={[styles.insightIcon, { backgroundColor: "#2196F3" + "20" }]}>
-                  <Feather name="list" size={20} color="#2196F3" />
+                <View style={[styles.insightIcon, { backgroundColor: Colors.dark.textSecondary + "20" }]}>
+                  <Feather name="list" size={20} color={Colors.dark.textSecondary} />
                 </View>
                 <ThemedText type="heading">Key Observations</ThemedText>
               </View>
