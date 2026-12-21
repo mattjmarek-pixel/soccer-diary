@@ -18,13 +18,26 @@ function setupCors(app: express.Application) {
   app.use((req, res, next) => {
     const origins = new Set<string>();
 
+    const addReplitOrigins = (domain: string) => {
+      const normalizedDomain = domain.trim();
+      origins.add(`https://${normalizedDomain}`);
+
+      const expoPreviewDomain = normalizedDomain.replace(
+        /\.([^.]+)\.replit\.dev$/,
+        ".expo.$1.replit.dev",
+      );
+      if (expoPreviewDomain !== normalizedDomain) {
+        origins.add(`https://${expoPreviewDomain}`);
+      }
+    };
+
     if (process.env.REPLIT_DEV_DOMAIN) {
-      origins.add(`https://${process.env.REPLIT_DEV_DOMAIN}`);
+      addReplitOrigins(process.env.REPLIT_DEV_DOMAIN);
     }
 
     if (process.env.REPLIT_DOMAINS) {
       process.env.REPLIT_DOMAINS.split(",").forEach((d: string) => {
-        origins.add(`https://${d.trim()}`);
+        addReplitOrigins(d);
       });
     }
 

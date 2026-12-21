@@ -55,7 +55,13 @@ export default function AuthScreen({ navigation }: Props) {
 
   const handleError = (error: any) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    const msg = error?.message || "Something went wrong. Please try again.";
+    const errorMessage =
+      typeof error?.message === "string" ? error.message.trim() : "";
+    const isNetworkError =
+      /^(load failed|network request failed|failed to fetch)$/i.test(errorMessage);
+    const msg = isNetworkError
+      ? "Can't reach the server. Check your connection and try again."
+      : errorMessage || "Something went wrong. Please try again.";
     if (msg.includes("cancelled") || msg.includes("canceled")) return;
     setErrorMsg(msg);
   };
