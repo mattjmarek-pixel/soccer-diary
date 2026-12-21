@@ -47,9 +47,9 @@ export const Colors = {
 };
 
 export const Gradients = {
-  screen: ["#081033", "#12206F", "#1A2C9E"],
-  kickoff: ["rgba(255,255,255,0.15)", "rgba(255,255,255,0.04)"],
-  levelCard: ["rgba(255,200,61,0.12)", "rgba(255,255,255,0.04)"],
+  screen: ["#081033", "#12206F", "#1A2C9E"] as const,
+  kickoff: ["rgba(255,255,255,0.15)", "rgba(255,255,255,0.04)"] as const,
+  levelCard: ["rgba(255,200,61,0.12)", "rgba(255,255,255,0.04)"] as const,
 };
 
 export const Spacing = {

@@ -18,7 +18,7 @@ import { parseDateKey, toDateKey } from "@/lib/dates";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAILY_GOAL = 30;
 const MOOD_NAMES: Record<number, string> = { 1: "Rough", 2: "Low", 3: "Okay", 4: "Good", 5: "Great" };
-const formatMins = (value: number) => `${value}`;
+const formatMins = (value: number) => `${value}'`;
 
 function startOfMonday(date: Date) {
   const result = new Date(date);
@@ -88,7 +88,7 @@ function EntryRow({ entry, number, onPress }: { entry: DiaryEntry; number: numbe
         <ThemedText style={styles.recentTitle} numberOfLines={1}>{title}</ThemedText>
         <ThemedText style={styles.recentMeta} numberOfLines={1}>{subtitle}</ThemedText>
       </View>
-      <ThemedText style={styles.duration}>{formatMins(entry.duration)}m</ThemedText>
+      <ThemedText style={styles.duration}>{formatMins(entry.duration)}</ThemedText>
     </Pressable>
   );
 }

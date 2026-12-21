@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { StyleSheet } from "react-native";
-import { NavigationContainer } from "@react-navigation/native";
+import { DarkTheme, NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -30,6 +30,19 @@ import { XPProvider } from "@/contexts/XPContext";
 import { Colors, Gradients } from "@/constants/theme";
 
 SplashScreen.preventAutoHideAsync();
+
+const navigationTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: Colors.dark.primary,
+    background: "transparent",
+    card: "transparent",
+    text: Colors.dark.text,
+    border: Colors.dark.border,
+    notification: Colors.dark.primary,
+  },
+};
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -61,17 +74,18 @@ export default function App() {
                 <XPProvider>
                   <SafeAreaProvider>
                     <GestureHandlerRootView style={styles.root}>
-                      <KeyboardProvider>
-                        <LinearGradient
-                          colors={Gradients.screen}
-                          locations={[0, 0.52, 1]}
-                          style={StyleSheet.absoluteFill}
-                        />
-                        <NavigationContainer>
-                          <RootStackNavigator />
-                        </NavigationContainer>
-                        <StatusBar style="light" />
-                      </KeyboardProvider>
+                      <LinearGradient
+                        colors={Gradients.screen}
+                        locations={[0, 0.52, 1]}
+                        style={styles.root}
+                      >
+                        <KeyboardProvider>
+                          <NavigationContainer theme={navigationTheme}>
+                            <RootStackNavigator />
+                          </NavigationContainer>
+                          <StatusBar style="light" />
+                        </KeyboardProvider>
+                      </LinearGradient>
                     </GestureHandlerRootView>
                   </SafeAreaProvider>
                 </XPProvider>
@@ -87,6 +101,6 @@ export default function App() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: Colors.dark.backgroundRoot,
+    backgroundColor: "#081033",
   },
 });
