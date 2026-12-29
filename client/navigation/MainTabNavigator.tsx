@@ -15,7 +15,6 @@ import Animated, {
 import TimelineStackNavigator from "@/navigation/TimelineStackNavigator";
 import StatsStackNavigator from "@/navigation/StatsStackNavigator";
 import AchievementsStackNavigator from "@/navigation/AchievementsStackNavigator";
-import SocialStackNavigator from "@/navigation/SocialStackNavigator";
 import ProfileStackNavigator from "@/navigation/ProfileStackNavigator";
 import HomeStackNavigator from "@/navigation/HomeStackNavigator";
 import PlayerCardScreen from "@/screens/PlayerCardScreen";
@@ -28,7 +27,6 @@ export type MainTabParamList = {
   StatsTab: undefined;
   CardTab: undefined;
   ProfileTab: undefined;
-  SocialTab: undefined;
   AchievementsTab: undefined;
 };
 
@@ -180,14 +178,6 @@ export default function MainTabNavigator() {
                 <Feather name="user" size={size - 2} color={focused ? Colors.dark.primary : color} />
               </View>
             ),
-          }}
-        />
-        <Tab.Screen
-          name="SocialTab"
-          component={SocialStackNavigator}
-          options={{
-            title: "Social",
-            tabBarButton: () => null,
           }}
         />
         <Tab.Screen

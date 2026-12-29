@@ -4,7 +4,7 @@
 
 ## Overview
 
-Soccer Diary is a habit-forming training journal mobile app for soccer players. Players log training sessions with mood, duration, skills worked on, notes and an optional photo/video. The app has a Home dashboard, session timeline, stats and charts, XP and player levels, achievement badges, a shareable Player Card, Social, and AI coaching insights for Pro users.
+Soccer Diary is a habit-forming training journal mobile app for soccer players. Players log training sessions with mood, duration, skills worked on, notes and an optional photo/video. The app has a Home dashboard, session timeline, stats and charts, XP and player levels, achievement badges, a shareable Player Card, and AI coaching insights for Pro users.
 
 The project is a **React Native (Expo)** app with an **Express.js** backend and a **PostgreSQL** database (Drizzle ORM). User accounts, diary entries and Pro status are stored on the server. A few things are still stored only on the phone (see "Still stored on the phone" below).
 
@@ -34,7 +34,7 @@ Preferred communication style: Simple, everyday language.
 - **Path aliases**: `@/` maps to `./client/`, `@shared/` maps to `./shared/`
 - **Navigation**: React Navigation v7
   - **Root stack** (`client/navigation/RootStackNavigator.tsx`): Onboarding → Auth → Main (tabs), plus modal screens: NewEntry, DiaryDetail, EditProfile, Insights, Templates, Upgrade, PlayerCardModal
-  - **Bottom tabs** (`client/navigation/MainTabNavigator.tsx`): Home, Timeline, Stats, Card, Profile, plus a floating "+" button for a new entry. Social and Achievements remain reachable from Profile.
+  - **Bottom tabs** (`client/navigation/MainTabNavigator.tsx`): Home, Timeline, Stats, Card, Profile, plus a floating "+" button for a new entry. Achievements remain reachable from Profile.
   - **NewEntry**: 5-step wizard (Mood → Duration → Skills → Notes → Media) with progress bar and confetti on save; single-form layout when editing
 - **State**: React Context (AuthContext, DiaryContext, PremiumContext, XPContext, AchievementContext) on top of **TanStack Query** for server data. No Redux/Zustand.
 - **API calls**: `client/lib/query-client.ts` (`apiRequest`, `getQueryFn`). It reads the server URL from `EXPO_PUBLIC_DOMAIN` and adds the `Authorization: Bearer <token>` header automatically.
@@ -104,26 +104,20 @@ Preferred communication style: Simple, everyday language.
 
 These reset if the user reinstalls or switches phones:
 - Already celebrated badge IDs (`@soccer_diary_earned_badges_<userId>`, AchievementContext; earned badges are derived from entries)
-- Social tab friends list and country (`@soccer_diary_friends`, `@soccer_diary_country`)
 - Onboarding-complete flag and cached user profile (fine to keep on the phone)
 
 ### Media (photos/videos)
 
 - Picked or recorded with expo-image-picker. **Files are not uploaded.** The entry saves the phone's local file path in `video_url`, so media only shows on the phone that created it.
 
-### Social feature
-
-- `client/screens/SocialScreen.tsx`. The Global/National/age-group leaderboards currently use a **hard-coded list of made-up players** (`GLOBAL_PLAYERS`). There is no real leaderboard data from the server yet. Friends are stored locally on the phone.
-
 ## Known gaps before App Store / Play Store launch
 
 Do not assume these are done:
-1. Social leaderboard uses fake players (replace with real data or hide for launch)
-2. Photos/videos are not uploaded to storage
-3. Fixed: XP is calculated on the server and earned badges are derived from entries; only the already-celebrated badge list stays on the phone
-4. No privacy policy or terms of service page
-5. No `eas.json` / EAS Build setup for store builds
-6. No real payments for Pro
+1. Photos/videos are not uploaded to storage
+2. Fixed: XP is calculated on the server and earned badges are derived from entries; only the already-celebrated badge list stays on the phone
+3. No privacy policy or terms of service page
+4. No `eas.json` / EAS Build setup for store builds
+5. No real payments for Pro
 
 ## Build & Dev Scripts
 

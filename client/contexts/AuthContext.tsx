@@ -12,8 +12,6 @@ const ONBOARDING_KEY = "@soccer_diary_onboarded";
 const USER_CACHE_KEY = "@soccer_diary_user_cache";
 const XP_STORAGE_KEY = "@soccer_diary_xp";
 const EARNED_BADGES_STORAGE_KEY = "@soccer_diary_earned_badges";
-const FRIENDS_STORAGE_KEY = "@soccer_diary_friends";
-const COUNTRY_STORAGE_KEY = "@soccer_diary_country";
 
 export interface AuthUser {
   id: string;
@@ -198,8 +196,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       `${XP_STORAGE_KEY}_${userId}`,
       EARNED_BADGES_STORAGE_KEY,
       `${EARNED_BADGES_STORAGE_KEY}_${userId}`,
-      `${FRIENDS_STORAGE_KEY}_${userId}`,
-      `${COUNTRY_STORAGE_KEY}_${userId}`,
     ]);
   };
 

@@ -271,12 +271,6 @@ export default function ProfileScreen() {
           iconColor={Colors.dark.primary}
         />
         <SettingsRow
-          icon="users"
-          label="Social"
-          onPress={() => (navigation.getParent() as any)?.navigate("SocialTab")}
-          iconColor={Colors.dark.primary}
-        />
-        <SettingsRow
           icon="clipboard"
           label="Training Templates"
           onPress={() => navigation.navigate("Templates")}
