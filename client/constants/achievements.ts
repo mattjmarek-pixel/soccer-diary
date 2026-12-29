@@ -1,5 +1,6 @@
 import { Colors, SkillCategories } from "@/constants/theme";
 import type { DiaryEntry } from "@/contexts/DiaryContext";
+import { hasStreakBadge } from "@shared/streaks";
 
 export interface DiaryStats {
   totalEntries: number;
@@ -31,7 +32,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     description: "7-day training streak",
     icon: "zap",
     color: Colors.dark.accent,
-    isEarned: (_entries, stats) => stats.currentStreak >= 7,
+    isEarned: (entries) => hasStreakBadge(entries.map((entry) => entry.date), 7),
   },
   {
     id: "dedicated-player",
@@ -84,7 +85,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     description: "30-day training streak",
     icon: "shield",
     color: Colors.dark.error,
-    isEarned: (_entries, stats) => stats.currentStreak >= 30,
+    isEarned: (entries) => hasStreakBadge(entries.map((entry) => entry.date), 30),
   },
   {
     id: "10k-minutes",

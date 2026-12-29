@@ -86,6 +86,13 @@ Preferred communication style: Simple, everyday language.
 - XP is calculated by the server for each entry, and the total comes from summing `xpAwarded` across the entries list.
 - On first launch after the update, any old entries saved on the phone (`@soccer_diary_entries`) are uploaded to the server once, then marked done with `@soccer_diary_migrated_v2`.
 
+### Player ratings and streak badges
+
+- Skill ratings start at 45. Each entry adds up to 90 training minutes, split evenly across its distinct skills. The rating is `min(99, 45 + round(54 * (1 - exp(-minutes / 900))))`.
+- Home and the Player Card use the same six skill ratings and rounded overall rating. Home's top and lowest skills use those same ratings.
+- Week Warrior and Iron Will use the longest consecutive training streak in the saved entries. Their progress and the Player Card personal best use that same streak.
+- The Tactics skill is labeled TAC on the Player Card.
+
 ### Premium / Pro
 
 - `PremiumContext` reads `isPremium` from `GET /api/me`. Every Pro feature is currently gated by that one flag.

@@ -27,7 +27,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePremium } from "@/contexts/PremiumContext";
 import { useAchievements } from "@/contexts/AchievementContext";
 import { ACHIEVEMENTS } from "@/constants/achievements";
-import { parseDateKey, toDateKey } from "@/lib/dates";
+import { calculateOverallRating, calculateSkillRatings } from "@shared/ratings";
+import { longestStreak } from "@shared/streaks";
 
 const MATERIALS: { colors: [string, string, string, string]; ink: string; tag: string }[] = [
   { colors: ["#E9EEF7", "#AFC0DA", "#F4F7FC", "#8FA3C4"], ink: "#0B1434", tag: "ROOKIE CARD" },
@@ -44,7 +45,7 @@ const SKILL_SHORT: Record<SkillCategory, string> = {
   Passing: "PAS",
   "First Touch": "CTL",
   Fitness: "FIT",
-  Tactics: "DEF",
+  Tactics: "TAC",
 };
 const CARD_SKILL_ORDER: SkillCategory[] = [
   "Shooting",
@@ -60,12 +61,12 @@ function getBadgeProgress(
   id: string,
   entriesCount: number,
   totalMinutes: number,
-  streak: number,
+  longestStreakDays: number,
   entries: ReturnType<typeof useDiary>["entries"],
 ): [number, number] | null {
   switch (id) {
     case "first-entry": return [Math.min(entriesCount, 1), 1];
-    case "week-warrior": return [Math.min(streak, 7), 7];
+    case "week-warrior": return [Math.min(longestStreakDays, 7), 7];
     case "dedicated-player": return [Math.min(entriesCount, 25), 25];
     case "century": return [Math.min(entriesCount, 100), 100];
     case "marathon-trainer": return [Math.min(totalMinutes, 1000), 1000];
@@ -74,27 +75,11 @@ function getBadgeProgress(
       return [Math.min(max, SkillCategories.length), SkillCategories.length];
     }
     case "mood-master": return [Math.min(entries.filter((entry) => entry.mood === 5).length, 10), 10];
-    case "iron-will": return [Math.min(streak, 30), 30];
+    case "iron-will": return [Math.min(longestStreakDays, 30), 30];
     case "10k-minutes": return [Math.min(totalMinutes, 10000), 10000];
     case "video-star": return [Math.min(entries.filter((entry) => entry.videoUri).length, 10), 10];
     default: return null;
   }
-}
-
-function longestStreak(dateKeys: string[]) {
-  let best = 0;
-  let run = 0;
-  let previous: Date | null = null;
-  for (const key of dateKeys) {
-    const date = parseDateKey(key);
-    const next = previous ? new Date(previous) : null;
-    next?.setDate(next.getDate() + 1);
-    if (next && toDateKey(next) === toDateKey(date)) run += 1;
-    else run = 1;
-    best = Math.max(best, run);
-    previous = date;
-  }
-  return best;
 }
 
 function SkillStat({ category, rating, color, ink }: { category: SkillCategory; rating: number; color: string; ink: string }) {
@@ -148,18 +133,13 @@ export default function PlayerCardScreen() {
   const cardInk = material.ink;
   const photoText = Colors.dark.buttonText;
 
-  const skillRatings = useMemo(() => {
-    const counts = Object.fromEntries(SkillCategories.map((category) => [category, 0])) as Record<SkillCategory, number>;
-    entries.forEach((entry) => entry.skills.forEach(({ category }) => { counts[category] += 1; }));
-    return CARD_SKILL_ORDER.map((category) => ({
-      category,
-      rating: entries.length ? Math.round((counts[category] / entries.length) * 100) : 0,
-    }));
-  }, [entries]);
-  const overall = skillRatings.length ? Math.round(skillRatings.reduce((sum, skill) => sum + skill.rating, 0) / skillRatings.length) : 0;
+  const skillRatings = useMemo(
+    () => calculateSkillRatings(entries, CARD_SKILL_ORDER),
+    [entries],
+  );
+  const overall = calculateOverallRating(skillRatings);
   const bestSession = Math.max(0, ...entries.map((entry) => entry.duration));
-  const uniqueDateKeys = [...new Set(entries.map((entry) => toDateKey(parseDateKey(entry.date))))].sort();
-  const bestStreak = longestStreak(uniqueDateKeys);
+  const bestStreak = longestStreak(entries.map((entry) => entry.date));
   const levelProgress = levelInfo.next ? levelInfo.xpInLevel / (levelInfo.xpForNext || 1) : 1;
   const xpToNextCard = levelInfo.next ? Math.max(0, levelInfo.next.minXp - totalXp) : 0;
   const playerName = user?.name?.trim() || "Player";
@@ -340,7 +320,7 @@ export default function PlayerCardScreen() {
           <View style={styles.badgesGrid}>
             {ACHIEVEMENTS.map((achievement, index) => {
               const earned = earnedIds.has(achievement.id);
-              const progress = getBadgeProgress(achievement.id, entries.length, stats.totalMinutes, stats.currentStreak, entries);
+              const progress = getBadgeProgress(achievement.id, entries.length, stats.totalMinutes, bestStreak, entries);
               const badgeColor = BADGE_COLORS[index % BADGE_COLORS.length];
               return (
                 <HexBadge

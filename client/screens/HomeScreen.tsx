@@ -14,6 +14,7 @@ import { useDiary, DiaryEntry } from "@/contexts/DiaryContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useXP } from "@/contexts/XPContext";
 import { parseDateKey, toDateKey } from "@/lib/dates";
+import { calculateOverallRating, calculateSkillRatings } from "@shared/ratings";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAILY_GOAL = 30;
@@ -121,18 +122,15 @@ export default function HomeScreen() {
   const weekDelta = weeklyMinutes - previousMinutes;
   const trainedDates = useMemo(() => new Set(entries.map((entry) => toDateKey(parseDateKey(entry.date)))), [entries]);
   const todayMinutes = entries.reduce((sum, entry) => sum + (toDateKey(parseDateKey(entry.date)) === todayKey ? entry.duration : 0), 0);
-  const skillCounts = useMemo(() => {
-    const counts = Object.fromEntries(SkillCategories.map((skill) => [skill, 0])) as Record<SkillCategory, number>;
-    entries.forEach((entry) => entry.skills.forEach(({ category }) => { counts[category] += 1; }));
-    return counts;
-  }, [entries]);
-  const rankedSkills = [...SkillCategories].sort((a, b) => skillCounts[a] - skillCounts[b]);
+  const skillRatings = useMemo(
+    () => calculateSkillRatings(entries, SkillCategories),
+    [entries],
+  );
+  const rankedSkills = [...skillRatings].sort((a, b) => a.rating - b.rating);
   const lowestSkill = rankedSkills[0];
-  const topSkill = [...SkillCategories].sort((a, b) => skillCounts[b] - skillCounts[a])[0];
+  const topSkill = [...skillRatings].sort((a, b) => b.rating - a.rating)[0];
   const hasSkillData = entries.some((entry) => entry.skills.length > 0);
-  const maxSkillCount = Math.max(1, ...Object.values(skillCounts));
-  const ratings = SkillCategories.map((skill) => entries.length ? Math.round((skillCounts[skill] / entries.length) * 100) : 0);
-  const overall = ratings.length ? Math.round(ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length) : 0;
+  const overall = calculateOverallRating(skillRatings);
   const todayEntries = entries
     .filter((entry) => toDateKey(parseDateKey(entry.date)) === todayKey)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -197,9 +195,9 @@ export default function HomeScreen() {
             <View style={styles.kickoffText}>
               <ThemedText style={styles.kickoffLabel}>{stats.hasLoggedToday ? "FULL TIME" : today.getHours() < 17 ? "KICKOFF TODAY" : "KICKOFF TONIGHT"}</ThemedText>
               <ThemedText style={styles.kickoffTitle} numberOfLines={2}>
-                {stats.hasLoggedToday ? (latestToday?.reflection.trim().split("\n")[0] || `${latestToday?.skills[0]?.category ?? "Training"} session`) : hasSkillData ? `${lowestSkill} focus` : "First session"}
+                {stats.hasLoggedToday ? (latestToday?.reflection.trim().split("\n")[0] || `${latestToday?.skills[0]?.category ?? "Training"} session`) : hasSkillData ? `${lowestSkill.category} focus` : "First session"}
               </ThemedText>
-              <ThemedText style={styles.lowestSkill}>{hasSkillData ? `Lowest skill: ${lowestSkill}` : "Log sessions to find your focus"}</ThemedText>
+              <ThemedText style={styles.lowestSkill}>{hasSkillData ? `Lowest skill: ${lowestSkill.category} ${lowestSkill.rating}` : "Log sessions to find your focus"}</ThemedText>
               {!stats.hasLoggedToday ? (
                 <Pressable style={styles.kickoffButton} onPress={openNewEntry} testID="home-kickoff">
                   <ThemedText style={styles.kickoffButtonText}>Kick off</ThemedText>
@@ -267,7 +265,7 @@ export default function HomeScreen() {
               </ThemedText>
               <View style={styles.xpTrack}><View style={[styles.xpFill, { width: `${level.progress * 100}%` }]} /></View>
               <ThemedText style={styles.topSkill}>
-                {hasSkillData ? `Top skill: ${topSkill} ${Math.round((skillCounts[topSkill] / maxSkillCount) * 100)}` : "Top skill: not tracked yet"}
+                {hasSkillData ? `Top skill: ${topSkill.category} ${topSkill.rating}` : "Top skill: not tracked yet"}
               </ThemedText>
             </View>
             <Feather name="chevron-right" size={18} color={Colors.dark.muted} />
@@ -352,7 +350,7 @@ const styles = StyleSheet.create({
   levelXp: { color: Colors.dark.textSecondary, fontSize: 11, fontFamily: "Manrope_600SemiBold", marginTop: 2 },
   xpTrack: { height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.14)", overflow: "hidden", marginTop: 8, marginBottom: 7 },
   xpFill: { height: "100%", borderRadius: 2, backgroundColor: Colors.dark.primary },
-  topSkill: { color: Colors.dark.muted, fontSize: 10, fontFamily: "Manrope_600SemiBold" },
+  topSkill: { color: Colors.dark.muted, fontSize: 11, fontFamily: "Manrope_600SemiBold" },
   recentCard: { backgroundColor: Colors.dark.backgroundDefault, borderColor: Colors.dark.border, borderWidth: 1, borderRadius: 24, paddingHorizontal: 16, paddingTop: 15, paddingBottom: 4, marginBottom: 6, overflow: "hidden" },
   recentHeader: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 7 },
   seeAll: { color: Colors.dark.primary, fontSize: 11, fontFamily: "Manrope_700Bold" },
