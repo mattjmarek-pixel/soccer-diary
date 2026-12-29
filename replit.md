@@ -12,6 +12,19 @@ The project is a **React Native (Expo)** app with an **Express.js** backend and 
 
 Preferred communication style: Simple, everyday language.
 
+## Rules for every task
+
+- Read replit.md first. If it disagrees with the code, trust the code.
+- Do only what the prompt asks. If you spot something else, list it at the end.
+- Database: additive changes only, written as safe re-runnable SQL in server/db/migrate.ts and matched in shared/schema.ts. Do not run db:push. Never drop or rename a table or column, and never delete user data. Run the migration on the development database only.
+- The server decides everything that matters: who can see what, scores, winners, XP. Never trust the app for that. Validate every request with zod, the way server/routes.ts does now.
+- Never return email, password hash, age or real name of one user to another user.
+- Keep the Night match look: colors from client/constants/theme.ts, Manrope, glass cards. One main action per screen. Touch targets at least 44px. No text smaller than 11px on anything new.
+- Use plain words a 9 year old can read. No guilt or threats about missed days or lost streaks. No exclamation points.
+- Every new screen needs a loading, an empty and an error state.
+- Real data only. No made-up players or sample numbers in the app.
+- When done: run npm run check:types with zero errors, start the server and the app, test what you built, update replit.md, commit, and make a checkpoint.
+
 ## System Architecture
 
 ### Frontend (React Native / Expo)
