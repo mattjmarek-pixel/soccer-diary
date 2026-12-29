@@ -12,6 +12,9 @@ The project is a **React Native (Expo)** app with an **Express.js** backend and 
 
 Preferred communication style: Simple, everyday language.
 
+- After every prompt, give the results in a copy-and-paste block.
+- Push to GitHub after each step or change.
+
 ## Rules for every task
 
 - Read replit.md first. If it disagrees with the code, trust the code.
