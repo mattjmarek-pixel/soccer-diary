@@ -53,7 +53,7 @@ Preferred communication style: Simple, everyday language.
     - `{ provider: "apple", idToken, name? }`
     - `{ provider: "google", idToken, name? }`
     - `{ provider: "email", email, password, name?, isSignUp? }` (bcrypt hashed, min 8 chars)
-    - Returns a JWT. Rate limited (10 per 15 min).
+   - Returns a JWT. Failed email sign-ins are limited to 10 per 15 minutes per IP and email, sign-ups to 60 per hour per IP, and all `/api/auth` requests to 200 per 15 minutes per IP. Each limit response includes a retry time.
   - `GET /api/auth/me` / `PATCH /api/auth/me` — get or update the signed-in user's profile
   - `DELETE /api/auth/me` — permanently delete the signed-in user's account
   - `GET /api/entries`, `POST /api/entries`, `PUT /api/entries/:id`, `DELETE /api/entries/:id` — diary entries for the signed-in user only

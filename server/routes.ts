@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import { eq, and, desc, sql } from "drizzle-orm";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit, type RateLimitExceededEventHandler } from "express-rate-limit";
 import OpenAI from "openai";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -137,12 +137,68 @@ function validationMessage(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Invalid request";
 }
 
-const authSessionRateLimiter = rateLimit({
+function authRateLimitHandler(
+  action: string,
+  windowMs: number,
+): RateLimitExceededEventHandler {
+  return (req, res) => {
+    const resetTime = (
+      req as typeof req & { rateLimit?: { resetTime?: Date } }
+    ).rateLimit?.resetTime;
+    const retryAfterSeconds = resetTime
+      ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
+      : Math.ceil(windowMs / 1000);
+    const retryAfterMinutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+    const minuteLabel = retryAfterMinutes === 1 ? "minute" : "minutes";
+
+    res.setHeader("Retry-After", String(retryAfterSeconds));
+    res.status(429).json({
+      message: `Too many ${action}. Try again in ${retryAfterMinutes} ${minuteLabel}.`,
+    });
+  };
+}
+
+const authBackstopRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: authRateLimitHandler("account requests", 15 * 60 * 1000),
+});
+
+const signUpRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) =>
+    req.body?.provider !== "email" || !Boolean(req.body?.isSignUp),
+  handler: authRateLimitHandler("account creation attempts", 60 * 60 * 1000),
+});
+
+const failedSignInRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => {
+    const email =
+      typeof req.body?.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+    const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
+    return JSON.stringify([ipKeyGenerator(ip), email]);
+  },
+  skip: (req) =>
+    req.body?.provider !== "email" || Boolean(req.body?.isSignUp),
+  skipSuccessfulRequests: true,
+  handler: authRateLimitHandler("failed sign-in attempts", 15 * 60 * 1000),
 });
+
+const authSessionRateLimiters = [
+  signUpRateLimiter,
+  failedSignInRateLimiter,
+];
 
 const waitlistRateLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -166,6 +222,7 @@ const openai = new OpenAI({
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // ─── AUTH ────────────────────────────────────────────────────────────────
+  app.use("/api/auth", authBackstopRateLimiter);
 
   /**
    * POST /api/auth/session
@@ -174,7 +231,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
    *   { provider: "google", idToken: string, name?: string }
    *   { provider: "email", email: string, password: string, name?: string, isSignUp?: boolean }
    */
-  app.post("/api/auth/session", authSessionRateLimiter, async (req, res) => {
+  app.post("/api/auth/session", ...authSessionRateLimiters, async (req, res) => {
     try {
       const { provider, name, idToken, isSignUp, password } = req.body ?? {};
 
